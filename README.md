@@ -1,0 +1,59 @@
+# Chess
+
+Play chess against the computer in your browser, at five strengths. The rules, the computer player and the pieces were made from scratch for this game.
+
+![A finished game](docs/game.png)
+
+## Run it
+
+You need Node.js 22 or newer.
+
+```
+npm install
+npm run dev
+```
+
+Click or drag to move, or use the arrow keys and Enter. Games are saved in your browser as you play.
+
+## The rules are proven
+
+`npm test` counts every position that can be reached from six well-known tricky positions, about 16 million in all, and compares the totals with the [published ones](https://www.chessprogramming.org/Perft_Results). One wrong rule, such as a forgotten case of en passant, would change them.
+
+## How strong is it?
+
+Each strength played 40 games against Stockfish 19 (the "lite" version for browsers), set to a chosen Elo.
+
+| Level | Against | Won | Drawn | Lost | Estimate |
+|---|---|---|---|---|---|
+| Beginner | 1320 | 2 | 0 | 38 | 800 |
+| Casual | 1320 | 15 | 1 | 24 | 1250 |
+| Club | 1320 | 35 | 2 | 3 | 1700 |
+| Strong | 1320 | 40 | 0 | 0 | over 1900 |
+| Best, with 0.1 s a move | 1800 | 34 | 1 | 5 | 2100 |
+| | 2100 | 27 | 2 | 11 | 2250 |
+| | 2400 | 20 | 3 | 17 | 2400 |
+| | 2700 | 8 | 7 | 25 | 2550 |
+
+In the game, Best takes 2 seconds a move. These numbers are on Stockfish's own scale at very fast speeds, so they show that each level beats the one before. They are not a rating against people. To repeat them, see `bench/match.ts`.
+
+## How the computer thinks
+
+It looks one half-move deeper at a time until its time is up. Most of the work goes into not looking: moves that can't change the result are skipped (alpha-beta), positions it has seen are remembered, unlikely moves are searched less deeply, and exchanges are always played to the end before the position is scored. The score counts pieces, their squares and freedom, pawn structure and king safety. The weaker levels look less far ahead, and sometimes pick a move that is only nearly the best.
+
+It runs in a Web Worker, so the board never freezes.
+
+| File | Does |
+|---|---|
+| `src/engine/position.ts` | Board, moves, end of the game |
+| `src/engine/evaluate.ts` | How good a position is |
+| `src/engine/search.ts` | Looking ahead |
+| `src/engine/notation.ts` | Written moves and PGN |
+| `src/saves.ts`, `src/cloud.ts` | Saved games, in the browser and in an account |
+
+## Accounts (optional)
+
+With a free [Supabase](https://supabase.com) project, players can sign up and open their games on any device. Run `supabase/schema.sql` in its SQL editor, and copy `.env.example` to `.env` with the project's address and publishable key. The database itself makes sure that players reach only their own games, and the tests check that on a real Postgres. Without it, everything else works the same.
+
+## Licence
+
+[MIT](LICENSE). The font is Bricolage Grotesque, under the SIL Open Font License.
