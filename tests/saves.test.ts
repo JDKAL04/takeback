@@ -1,0 +1,93 @@
+import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { isSavedGame, merge, readMoves, writeMove, type SavedGame } from '../src/saves.ts';
+
+const game = (id: string, updated: string, more: Partial<SavedGame> = {}): SavedGame =>
+  ({ id, side: 0, level: 'casual', moves: 'e2e4 e7e5', result: '*', updated, ...more });
+
+describe('saved games', () => {
+  it('reads back what it wrote, and refuses impossible games', () => {
+    const text = 'a2a4 b7b5 a4b5 a7a6 b5a6 c8b7 a6b7 h7h6 b7a8n';
+    expect(readMoves(text)!.map(writeMove).join(' ')).toBe(text);
+    expect(readMoves('e2e5')).toBeNull();
+    expect(readMoves('hello')).toBeNull();
+    expect(readMoves('')).toEqual([]);
+  });
+
+  it('recognises damaged saves', () => {
+    expect(isSavedGame(game('a', '2026-01-01'))).toBe(true);
+    for (const bad of [null, 1, {}, { ...game('a', '2026-01-01'), level: 'god' }, { ...game('a', 'never') }, { ...game('a', '2026-01-01'), side: 2 }]) expect(isSavedGame(bad)).toBe(false);
+  });
+
+  it('keeps the newest copy of each game, and a deletion counts as a change', () => {
+    const merged = merge(
+      [game('a', '2026-01-02', { moves: 'd2d4' }), game('b', '2026-01-01'), game('mine', '2026-01-05')],
+      [game('a', '2026-01-01'), game('b', '2026-01-03', { deleted: true }), game('theirs', '2026-01-04')]);
+    expect(merged.map((g) => g.id)).toEqual(['mine', 'theirs', 'b', 'a']);
+    expect(merged.find((g) => g.id === 'a')!.moves).toBe('d2d4');
+    expect(merged.find((g) => g.id === 'b')!.deleted).toBe(true);
+  });
+});
+
+describe('the database', () => {
+  const db = new PGlite();
+  const ANN = '00000000-0000-4000-8000-00000000000a';
+  const BEN = '00000000-0000-4000-8000-00000000000b';
+  const ID = '11111111-1111-4111-8111-111111111111';
+
+  /** Run something the way the browser of this player would. */
+  const as = (user: string | null, sql: string, values: unknown[] = []) => db.transaction(async (tx) => {
+    await tx.query(`select set_config('test.user', $1, true)`, [user ?? '']);
+    await tx.exec(`set local role ${user ? 'authenticated' : 'anon'}`);
+    return tx.query<Record<string, unknown>>(sql, values);
+  });
+  const save = (user: string, moves: string, updated: string, id = ID, owner?: string) => as(user,
+    `insert into games (${owner ? 'user_id, ' : ''}id, side, level, moves, result, updated) values (${owner ? `'${owner}', ` : ''}$1, 0, 'casual', $2, '*', $3)
+     on conflict (user_id, id) do update set moves = excluded.moves, updated = excluded.updated`, [id, moves, updated]);
+
+  beforeAll(async () => {
+    // What Supabase brings along.
+    await db.exec(`create role anon; create role authenticated; create schema auth; create table auth.users (id uuid primary key);
+      create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.user', true), '')::uuid $$;
+      grant usage on schema auth to anon, authenticated; insert into auth.users values ('${ANN}'), ('${BEN}');`);
+    await db.exec(readFileSync('supabase/schema.sql', 'utf8'));
+    await save(ANN, 'e2e4', '2026-01-02');
+  });
+
+  it('shows players only their own games', async () => {
+    expect((await as(ANN, 'select moves from games')).rows).toEqual([{ moves: 'e2e4' }]);
+    expect((await as(BEN, 'select moves from games')).rows).toEqual([]);
+    await expect(as(null, 'select * from games')).rejects.toThrow(/permission denied/);
+  });
+
+  it('does not let one player change or fake another player\'s games', async () => {
+    expect((await as(BEN, `update games set moves = 'd2d4' returning id`)).rows).toEqual([]);
+    expect((await as(BEN, 'delete from games returning id')).rows).toEqual([]);
+    await expect(save(BEN, 'd2d4', '2026-01-03', ID, ANN)).rejects.toThrow(/row-level security/);
+    expect((await as(ANN, 'select moves from games')).rows).toEqual([{ moves: 'e2e4' }]);
+  });
+
+  it('lets two players have a game with the same id', async () => {
+    await save(BEN, 'c2c4', '2026-01-01');
+    expect((await as(ANN, 'select moves from games')).rows).toEqual([{ moves: 'e2e4' }]);
+  });
+
+  it('never replaces a newer copy with an older one', async () => {
+    await save(ANN, 'a2a3', '2026-01-01');
+    expect((await as(ANN, 'select moves from games')).rows).toEqual([{ moves: 'e2e4' }]);
+    await save(ANN, 'e2e4 e7e5', '2026-01-05');
+    expect((await as(ANN, 'select moves from games')).rows).toEqual([{ moves: 'e2e4 e7e5' }]);
+  });
+
+  it('refuses anything that is not a list of moves', async () => {
+    await expect(save(ANN, '<script>', '2026-01-06')).rejects.toThrow(/check constraint/);
+    await save(ANN, '', '2026-01-07'); // a deleted game
+  });
+
+  it('limits how many games one player can keep', async () => {
+    await as(BEN, `insert into games (id, side, level, moves, result, updated) select gen_random_uuid(), 0, 'casual', '', '*', now() from generate_series(1, 499)`);
+    await expect(save(BEN, 'e2e4', '2026-01-01', '22222222-2222-4222-8222-222222222222')).rejects.toThrow(/too many/);
+    await save(BEN, 'c2c4 c7c5', '2026-01-09'); // games they already have still save
+  });
+});

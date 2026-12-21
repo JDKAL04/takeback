@@ -5,7 +5,7 @@ import { isMateScore, search, type SearchLimits, type SearchResult } from './sea
 export const LEVELS = {
   beginner: { name: 'Beginner', depth: 1, slack: 160 },
   casual: { name: 'Casual', depth: 2, slack: 90 },
-  club: { name: 'Club player', depth: 4, slack: 35 },
+  club: { name: 'Club', depth: 4, slack: 35 },
   strong: { name: 'Strong', depth: 7, slack: 0 },
   best: { name: 'Best', time: 2000, slack: 0 },
 } as const;
