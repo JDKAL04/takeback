@@ -53,8 +53,8 @@ export const DIFFICULTIES: Difficulty[] = [
   { name: 'Easiest', hearts: 5, from: 0, to: 2.5, about: 'For new players. Five hearts, and the computer stays gentle: below a beginner (about 900 on Lichess) all the way.' },
   { name: 'Easy', hearts: 4, from: 0.6, to: 4.5, about: 'Four hearts. Ends about as strong as a casual player (about 1300 on Lichess).' },
   { name: 'Normal', hearts: 3, from: 1.5, to: 6.4, about: 'Three hearts. The last bosses play close to a club player (about 1800 on Lichess).' },
-  { name: 'Hard', hearts: 2, from: 2.0, to: 6.2, about: 'Two hearts, so two losses end the run. The computer ends a little stronger than on Normal, with tougher bosses.' },
-  { name: 'Hardest', hearts: 1, from: 2.5, to: 6.8, about: 'One heart: a single loss ends the run. The computer ends near a club player (about 1800 on Lichess), and its last bosses are stronger still.' },
+  { name: 'Hard', hearts: 2, from: 2.0, to: 6.2, about: 'Two hearts, so two losses end the run. The computer is stronger than on Normal for most of the run and ends about as strong.' },
+  { name: 'Hardest', hearts: 1, from: 2.5, to: 6.8, about: 'One heart: a single loss ends the run. The computer starts stronger than on any other difficulty and ends a little above a club player (about 1800 on Lichess).' },
 ];
 
 /** How strong the computer plays at a skill from 0 to 10. 2 is about the Beginner level, 4 Casual, 7 Club. */
