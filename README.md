@@ -91,7 +91,9 @@ It runs in a Web Worker, so the board never freezes.
 
 ## Accounts (optional)
 
-With a free [Supabase](https://supabase.com) project, players can sign up and open their games on any device. Run `supabase/schema.sql` in its SQL editor, and copy `.env.example` to `.env` with the project's address and publishable key. The database itself makes sure that players reach only their own games, and the tests check that on a real Postgres. Without it, everything else works the same.
+Players sign up with a username and a password, and nothing else: no email, so also no password reset. Their games and roguelike progress then follow them to any device.
+
+It runs on a free [Supabase](https://supabase.com) project. Run `supabase/schema.sql` in its SQL editor, and copy `.env.example` to `.env` with the project's address and publishable key. Accounts are made by `api/signup.ts`, a Vercel function that needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`; it gives each account a placeholder email that is never used, and allows five sign-ups an hour from one address. The database itself makes sure players reach only their own games, progress and username, and the tests check that on a real Postgres. Without Supabase, everything else works the same.
 
 ## Licence
 

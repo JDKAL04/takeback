@@ -266,3 +266,14 @@ button:disabled { opacity: 0.45; cursor: default; }
   .difficulty { grid-template-columns: 1fr 1fr; }
   .run-stage { padding-top: 1rem; }
 }
+.how { background: var(--panel); border-radius: 28px; padding: 1rem 1.3rem; }
+.how summary { cursor: pointer; font-weight: 750; font-size: 1.2rem; }
+.how ol { list-style: decimal; padding-left: 1.3rem; display: grid; gap: 0.55rem; margin-top: 0.8rem; max-width: 75ch; }
+.how li::marker { color: var(--accent); font-weight: 700; }
+.rules { list-style: none; display: grid; gap: 0.35rem; }
+.rules li { padding-left: 1.1rem; position: relative; }
+.rules li::before { content: ''; position: absolute; left: 0; top: 0.62em; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--accent); }
+.fight-rules { display: grid; gap: 0.5rem; border-top: 1.5px solid var(--line); padding-top: 1rem; }
+.fight-rules .rules { font-size: 0.95rem; }
+.run .account input { color: var(--ink); background: var(--panel); border-color: var(--line); }
+.run .account p { color: var(--soft); }

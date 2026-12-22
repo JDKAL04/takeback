@@ -1,5 +1,6 @@
 /** The run mode's screens: the start, the route, the fight, the shop, and the end of a run. */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { RunAccount } from '../Account.tsx';
 import { Board } from '../Board.tsx';
 import { hasAccounts, pullProgress, pushProgress, watchAccount } from '../cloud.ts';
 import { askRunMove } from '../computer.ts';
@@ -7,9 +8,27 @@ import { STYLES } from '../engine/player.ts';
 import { KING, WHITE, type Move } from '../engine/position.ts';
 import { Piece } from '../pieces.tsx';
 import {
-  CHAPTERS, DIFFICULTIES, FINAL, NAMES, POWER_TEXT, UPGRADES, afterFight, buy, buyUpgrade, chapterOf, fightFor, fightOver,
-  isBoss, newMeta, newRun, owned, positionFor, reroll, rerollPrice, reward, room, starsFor, survivors, type Meta, type Run,
+  BOSSES, CHAPTERS, DIFFICULTIES, FINAL, NAMES, POWER_TEXT, UPGRADES, afterFight, buy, buyUpgrade, chapterOf, fightFor, fightOver,
+  isBoss, newMeta, newRun, owned, positionFor, reroll, rerollPrice, reward, room, starsFor, survivors, type Fight, type Meta, type Run,
 } from './run.ts';
+
+const kinds = (powers: number) => [1, 2, 3, 4, 5, 6].filter((k) => powers & (1 << k));
+
+/** The rules that matter for this one fight, kept beside the board while it is played. */
+function rulesFor(fight: Fight, run: Run): string[] {
+  const { size } = fight;
+  return [
+    `A ${size} by ${size} board. You are white and move first.`,
+    'You win by checkmate, or by taking every piece except the king.',
+    `A loss or a draw costs a heart (you have ${run.hearts}), and you play this fight again with your army as it was.`,
+    size === 8 ? 'Castling works as usual.' : 'No castling on a board this small.',
+    size >= 6 ? 'Pawns may step two squares on their first move.' : 'Pawns only ever step one square.',
+    `Pawns that reach the far row become any piece you choose, and stay that piece for the rest of the run.`,
+    ...kinds(fight.enemyPowers).map((k) => `The computer's power: ${POWER_TEXT[k].replace('Your king', 'Its king')}`),
+    ...kinds(run.powers).map((k) => `Your power: ${POWER_TEXT[k]}`),
+    `Pieces you lose here are gone for the rest of the run. A win pays ${reward(run.level)} coins.`,
+  ];
+}
 
 const RUN = 'chess.run';
 const META = 'chess.meta';
@@ -265,6 +284,7 @@ function Start({ meta, difficulty, onDifficulty, onUpgrade, onStart }: {
         <h1>Unlimited <em>roguelike</em></h1>
         <p>Fifty fights, from a five-square board of pawns to the King himself on the full board. The pieces you lose stay lost. After the King, it keeps going.</p>
       </div>
+      <HowItWorks open={meta.runs === 0} />
       <fieldset className="difficulty">
         <legend>How hard</legend>
         {DIFFICULTIES.map((d, i) => (
@@ -293,7 +313,27 @@ function Start({ meta, difficulty, onDifficulty, onUpgrade, onStart }: {
         </ul>
         {meta.runs > 0 && <p className="soft">Most levels cleared in one run: {meta.best}. Runs: {meta.runs}. Won: {meta.wins}.</p>}
       </section>
+      {hasAccounts && <RunAccount />}
     </section>
+  );
+}
+
+function HowItWorks({ open }: { open: boolean }) {
+  return (
+    <details className="how" open={open}>
+      <summary>How it works</summary>
+      <ol>
+        <li><b>Fifty fights in a row.</b> You play white against the computer. Levels 1 to 10 are pawns, 11 to 20 knights, 21 to 30 bishops, 31 to 40 rooks, 41 to 49 queens, and level 50 is the King.</li>
+        <li><b>The board grows.</b> Pawns fight on 5 by 5, knights and bishops on 6 by 6, rooks on 7 by 7, queens and the King on the full 8 by 8. On the small boards there is no castling, and on 5 by 5 pawns can't step two squares.</li>
+        <li><b>Your army carries over.</b> You start with your king, two pawns and a knight. A piece taken in a fight is gone for the rest of the run. A pawn that reaches the far row becomes a new piece and stays one.</li>
+        <li><b>Winning a fight.</b> Checkmate the computer's king, or take every piece it has except the king.</li>
+        <li><b>Losing a fight.</b> A loss or a draw costs a heart, and you play the same fight again with your army as it was before. With no hearts left, the run is over.</li>
+        <li><b>Bosses.</b> Levels 10, 20, 30, 40, 49 and 50 are bosses. Each has a personality and a power: {Object.values(BOSSES).map((b) => b.name).join(', ')}. The screen before each fight says what is coming.</li>
+        <li><b>Coins and the shop.</b> Every win pays coins. Between fights you can buy pieces (as many as fit on your two home rows), powers that change how one kind of your pieces moves, and extra hearts.</li>
+        <li><b>Stars.</b> Every run ends with stars, even a short one. Spend them below on upgrades that last for every run after.</li>
+        <li><b>After the King</b>, you can stop and take your stars, or keep going on the full board for as long as you last.</li>
+      </ol>
+    </details>
   );
 }
 
@@ -312,19 +352,18 @@ function Before({ run, onFight, onQuit }: { run: Run; onFight: () => void; onQui
           <p>{fight.boss.about}</p>
         </div>
       ) : (
-        <p className="foe">Level {run.level}: the computer is <b>{STYLES[fight.style].name.toLowerCase()}</b>. {STYLES[fight.style].about}</p>
+        <p className="foe">Level {run.level}. The computer's personality: <b>{STYLES[fight.style].name}</b>. {STYLES[fight.style].about}</p>
       )}
       <div className="sides">
         <Army kinds={run.army} label="Your army" />
         <span className="versus-mark">against</span>
         <Army kinds={fight.enemy} black label="The computer's army" />
       </div>
-      {run.powers > 0 && <p className="soft">Your powers: {[1, 2, 3, 4, 5, 6].filter((k) => run.powers & (1 << k)).map((k) => POWER_TEXT[k]).join(' ')}</p>}
+      <ul className="rules">{rulesFor(fight, run).map((rule) => <li key={rule}>{rule}</li>)}</ul>
       <div className="row">
         <button type="button" className="go" onClick={onFight}>{fight.boss ? 'Face the boss' : 'Fight'}</button>
         <button type="button" className="quiet" onClick={onQuit}>End this run</button>
       </div>
-      <p className="soft">Checkmate wins, and so does taking every piece but the king. A loss or a draw costs a heart, and you play the fight again. A win pays {reward(run.level)} coins.</p>
     </section>
   );
 }
@@ -366,7 +405,7 @@ function FightView({ run, moves, tabs, meta, onMoves, onDone }: {
         <Readouts run={run} />
         <h1 aria-live="polite">{over ? (over.outcome === 'won' ? 'Won.' : over.outcome === 'drawn' ? 'A draw.' : 'Lost.') : myTurn ? (position.inCheck() ? 'You are in check.' : 'Your move.') : 'Thinking'}</h1>
         <p className="versus">
-          {fight.boss ? <><b>{fight.boss.name}.</b> {fight.boss.about}</> : <>Level {run.level}. The computer is {STYLES[fight.style].name.toLowerCase()}.</>}
+          {fight.boss ? <><b>{fight.boss.name}.</b> {fight.boss.about}</> : <>Level {run.level}. The computer's personality: {STYLES[fight.style].name}.</>}
         </p>
         {over && next && (
           <div className={`result ${over.outcome}`} role="status">
@@ -381,6 +420,11 @@ function FightView({ run, moves, tabs, meta, onMoves, onDone }: {
           <Army kinds={run.army} label="Your army" />
           <Army kinds={fight.enemy} black label="The computer's army" />
         </div>
+        <section className="fight-rules">
+          <h2>This fight</h2>
+          <ul className="rules">{rulesFor(fight, run).map((rule) => <li key={rule}>{rule}</li>)}</ul>
+          {!fight.boss && <p className="soft">{STYLES[fight.style].name}: {STYLES[fight.style].about}</p>}
+        </section>
       </section>
     </main>
   );

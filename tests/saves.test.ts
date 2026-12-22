@@ -108,11 +108,9 @@ describe('the database', () => {
     await expect(as(null, 'select * from progress')).rejects.toThrow(/permission denied/);
   });
 
-  it('shows each player only their own username, and lets nobody but the server change it or the email', async () => {
-    await db.exec(`insert into profiles (user_id, username, pending_code) values ('${ANN}', 'ann', 'secret'), ('${BEN}', 'ben', null)`);
-    expect((await as(ANN, 'select username, recovery_email from profiles')).rows).toEqual([{ username: 'ann', recovery_email: null }]);
-    await expect(as(ANN, 'select pending_code from profiles')).rejects.toThrow(/permission denied/);
-    await expect(as(ANN, `update profiles set recovery_email = 'ann@example.com'`)).rejects.toThrow(/permission denied/);
+  it('shows each player only their own username, and lets nobody but the server make or change one', async () => {
+    await db.exec(`insert into profiles (user_id, username) values ('${ANN}', 'ann'), ('${BEN}', 'ben')`);
+    expect((await as(ANN, 'select username from profiles')).rows).toEqual([{ username: 'ann' }]);
     await expect(as(ANN, `update profiles set username = 'admin'`)).rejects.toThrow(/permission denied/);
     await expect(as(ANN, `insert into profiles (user_id, username) values ('${ANN}', 'two')`)).rejects.toThrow(/permission denied/);
     await expect(as(ANN, 'select * from attempts')).rejects.toThrow(/permission denied/);

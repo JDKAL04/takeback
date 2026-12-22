@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Board } from '../Board.tsx';
 import { moveFrom, san } from '../engine/notation.ts';
 import { Position, type Move, type Side, WHITE } from '../engine/position.ts';
+import { GUIDES, type Guide } from './guides.ts';
 import { LESSONS, PRINCIPLES, type Lesson } from './lessons.ts';
 import { makeBook, nameOf, nextMoves, type Book } from './openings.ts';
 
@@ -32,6 +33,7 @@ interface Props {
 export function Learn({ tabs, onPlayFrom }: Props) {
   const [book, setBook] = useState<Book | null>(null);
   const [lesson, setLesson] = useState<Lesson | null>(null);
+  const [guide, setGuide] = useState<Guide | null>(null);
   useEffect(() => {
     let live = true;
     void import('../data/openings.json').then(({ default: lines }) => {
@@ -42,11 +44,12 @@ export function Learn({ tabs, onPlayFrom }: Props) {
     };
   }, []);
 
+  if (guide) return <GuideView key={guide.name} guide={guide} tabs={tabs} onBack={() => setGuide(null)} />;
   if (lesson) return <LessonView key={lesson.name} lesson={lesson} tabs={tabs} onBack={() => setLesson(null)} onPlayFrom={onPlayFrom} />;
-  return <Explore book={book} tabs={tabs} onLesson={setLesson} onPlayFrom={onPlayFrom} />;
+  return <Explore book={book} tabs={tabs} onLesson={setLesson} onGuide={setGuide} onPlayFrom={onPlayFrom} />;
 }
 
-function Explore({ book, tabs, onLesson, onPlayFrom }: { book: Book | null; tabs: ReactNode; onLesson: (lesson: Lesson) => void; onPlayFrom: Props['onPlayFrom'] }) {
+function Explore({ book, tabs, onLesson, onGuide, onPlayFrom }: { book: Book | null; tabs: ReactNode; onLesson: (lesson: Lesson) => void; onGuide: (guide: Guide) => void; onPlayFrom: Props['onPlayFrom'] }) {
   const [moves, setMoves] = useState<Move[]>([]);
   const position = useMemo(() => positionAfter(moves), [moves]);
   const name = useMemo(() => (book ? nameOf(book, moves) : null), [book, moves]);
@@ -66,9 +69,9 @@ function Explore({ book, tabs, onLesson, onPlayFrom }: { book: Book | null; tabs
       <Board position={position} view={WHITE} lastMove={moves[moves.length - 1]} moves={position.moves()} onMove={play} />
       <section className="side" aria-label="Learn">
         {tabs}
-        <h1 aria-live="polite">{name ?? (moves.length ? 'An unnamed line' : 'Learn openings')}</h1>
+        <h1 aria-live="polite">{name ?? (moves.length ? 'An unnamed line' : 'Learn chess')}</h1>
         <p className="versus">
-          {moves.length ? written.map((w, i) => (i % 2 ? `${w} ` : `${i / 2 + 1}. ${w} `)).join('') : 'Play moves for both sides and see which opening you are in, or pick a lesson below.'}
+          {moves.length ? written.map((w, i) => (i % 2 ? `${w} ` : `${i / 2 + 1}. ${w} `)).join('') : 'New to chess? Start with How to play chess below. Or play moves for both sides here to see which opening you are in.'}
         </p>
         {!book && <p className="versus">Loading the list of openings.</p>}
         {next.length > 0 && (
@@ -88,7 +91,15 @@ function Explore({ book, tabs, onLesson, onPlayFrom }: { book: Book | null; tabs
           {moves.length > 0 && <button type="button" onClick={() => onPlayFrom(moves, position.turn)}>Play on against the computer</button>}
         </div>
         <section className="lessons">
-          <h2>Lessons</h2>
+          <h2>How to play chess</h2>
+          <ul>
+            {GUIDES.map((g, i) => (
+              <li key={g.name}><button type="button" className="open" onClick={() => onGuide(g)}>{i + 1}. {g.name}<small>{g.about}</small></button></li>
+            ))}
+          </ul>
+        </section>
+        <section className="lessons">
+          <h2>Opening lessons</h2>
           <ul>
             {LESSONS.map((l) => (
               <li key={l.name}><button type="button" className="open" onClick={() => onLesson(l)}>{l.name}<small>{l.side === WHITE ? 'For white' : 'For black'}. {l.about}</small></button></li>
@@ -99,6 +110,45 @@ function Explore({ book, tabs, onLesson, onPlayFrom }: { book: Book | null; tabs
           <h2>What every opening tries to do</h2>
           <ol>{PRINCIPLES.map((p) => <li key={p}>{p}</li>)}</ol>
         </section>
+      </section>
+    </main>
+  );
+}
+
+/** A guide: one step at a time, each with a position the learner can try moves in. */
+function GuideView({ guide, tabs, onBack }: { guide: Guide; tabs: ReactNode; onBack: () => void }) {
+  const [step, setStep] = useState(0);
+  const [moves, setMoves] = useState<Move[]>([]);
+  const { text, fen } = guide.steps[step];
+  const position = useMemo(() => {
+    const p = new Position(fen);
+    for (const m of moves) p.make(m);
+    return p;
+  }, [fen, moves]);
+  const ended = position.result();
+  const go = (next: number) => {
+    setStep(next);
+    setMoves([]);
+  };
+  return (
+    <main>
+      <Board position={position} view={WHITE} lastMove={moves[moves.length - 1]} moves={ended ? NONE : position.moves()} onMove={(m) => setMoves([...moves, m])} />
+      <section className="side" aria-label={guide.name}>
+        {tabs}
+        <h1>{guide.name}</h1>
+        <p className="versus">Step {step + 1} of {guide.steps.length}</p>
+        <p className="step">{text}</p>
+        {moves.length > 0 && (
+          <p className="soft" role="status">
+            {ended?.by === 'checkmate' ? 'Checkmate.' : ended ? `Over: ${ended.by}.` : position.inCheck() ? 'Check.' : 'Moved.'} You can keep moving for both sides, or start the step again.
+          </p>
+        )}
+        <div className="actions">
+          <button type="button" onClick={() => go(step - 1)} disabled={!step}>Back</button>
+          <button type="button" className="main" onClick={() => go(step + 1)} disabled={step === guide.steps.length - 1}>Next</button>
+          <button type="button" onClick={() => setMoves([])} disabled={!moves.length}>Start the step again</button>
+          <button type="button" onClick={onBack}>All guides</button>
+        </div>
       </section>
     </main>
   );
