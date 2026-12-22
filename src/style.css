@@ -1,3 +1,12 @@
+/* The Latin part of the main font, from the preloaded file in index.html. The package's other subsets still apply. */
+@font-face {
+  font-family: 'Bricolage Grotesque Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url(/fonts/bricolage-latin.woff2) format('woff2-variations');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
 :root {
   color-scheme: dark;
   --table: #0f2f35;
@@ -306,11 +315,11 @@ button:disabled { opacity: 0.45; cursor: default; }
 .stats tbody tr + tr { border-top: 1px solid var(--line); }
 
 .boss-intro { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; pointer-events: none; background: color-mix(in oklab, var(--ground) 70%, transparent); opacity: 0; }
-.boss-intro span { font-size: clamp(3rem, 11vw, 8.5rem); font-weight: 800; letter-spacing: -0.05em; line-height: 0.9; text-align: center; color: var(--accent); padding: 0 1rem; }
+.boss-intro > span:not(.boss-sprite) { font-size: clamp(3rem, 11vw, 8.5rem); font-weight: 800; letter-spacing: -0.05em; line-height: 0.9; text-align: center; color: var(--accent); padding: 0 1rem; }
 
 @media (prefers-reduced-motion: no-preference) {
   .boss-intro { animation: intro 2.4s var(--curve) forwards; }
-  .boss-intro span { animation: intro-name 2.4s var(--curve) forwards; }
+  .boss-intro > span:not(.boss-sprite) { animation: intro-name 2.4s var(--curve) forwards; }
 
   /* Each boss arrives in its own way, on the card before the fight and on the board when it starts. */
   .boss-card.boss-rank h2 { animation: march-in 900ms steps(5, end) both 250ms; }
@@ -449,3 +458,24 @@ button:disabled { opacity: 0.45; cursor: default; }
   .run::before { animation: drift 90s linear infinite; }
 }
 @keyframes drift { to { transform: translate(160px, 160px); } }
+
+/* --- Boss sprites: a turning 3D model, one strip of 16 frames, stepped through with a transform --- */
+.boss-sprite { display: block; overflow: hidden; aspect-ratio: 52 / 96; flex-shrink: 0; }
+.boss-sprite img { display: block; height: 100%; width: 1600%; max-width: none; image-rendering: pixelated; }
+.boss-sprite.large { height: clamp(150px, 22vw, 230px); }
+.boss-sprite.small { float: left; height: 4.6rem; margin: 0 0.7rem 0.2rem 0; }
+.boss-card { grid-template-columns: auto 1fr; column-gap: clamp(1rem, 3vw, 2rem); align-items: center; }
+.boss-card .boss-sprite { grid-row: 1 / span 4; }
+.boss-card > :not(.boss-sprite) { grid-column: 2; }
+.boss-intro { display: grid; place-content: center; justify-items: center; gap: 0.5rem; }
+.boss-intro .boss-sprite.large { height: clamp(180px, 30vh, 320px); }
+@media (prefers-reduced-motion: no-preference) {
+  .boss-sprite img { animation: boss-turn 2.4s steps(16) infinite; }
+  .boss-sprite.small img { animation-duration: 3.2s; }
+}
+@keyframes boss-turn { to { transform: translateX(-100%); } }
+@media (max-width: 600px) {
+  .boss-card { grid-template-columns: 1fr; }
+  .boss-card .boss-sprite { grid-row: auto; justify-self: start; }
+  .boss-card > :not(.boss-sprite) { grid-column: 1; }
+}

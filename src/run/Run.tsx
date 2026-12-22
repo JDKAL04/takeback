@@ -121,6 +121,18 @@ function Army({ kinds, black, label }: { kinds: number[]; black?: boolean; label
   );
 }
 
+/**
+ * A boss's turning 3D sprite: 16 frames in one strip (made by tools/boss-sprites.py), stepped through with CSS so the
+ * page draws nothing itself.
+ */
+function BossSprite({ id, size = 'large' }: { id: string; size?: 'large' | 'small' }) {
+  return (
+    <span className={`boss-sprite ${size}`} aria-hidden="true">
+      <img src={`/bosses/${id}.png`} alt="" width={832} height={96} decoding="async" />
+    </span>
+  );
+}
+
 function Readouts({ run }: { run: Run }) {
   return (
     <dl className="readouts">
@@ -476,6 +488,7 @@ function Before({ run, onFight, onQuit }: { run: Run; onFight: () => void; onQui
       <Route level={run.level} />
       {fight.boss ? (
         <div className={`boss-card boss-${fight.boss.id}`} key={run.level}>
+          <BossSprite id={fight.boss.id} />
           <p className="eyebrow">Boss</p>
           <h2>{fight.boss.name}</h2>
           <p>{fight.boss.about}</p>
@@ -556,14 +569,14 @@ function FightView({ run, moves, meta, onMoves, onDone, onQuit }: {
   });
   return (
     <main className={[entering && 'entering', fight.boss && `boss-${fight.boss.id}`].filter(Boolean).join(' ')}>
-      {entering && fight.boss && <div className="boss-intro" aria-hidden="true"><span>{fight.boss.name}</span></div>}
+      {entering && fight.boss && <div className="boss-intro" aria-hidden="true"><BossSprite id={fight.boss.id} /><span>{fight.boss.name}</span></div>}
       {entering && !fight.boss && <div className="level-intro" aria-hidden="true"><span>Level {run.level}</span><small>{chapterOf(run.level).name}</small></div>}
       <Board position={position} view={WHITE} lastMove={moves[moves.length - 1]} moves={legal} onMove={(m) => onMoves([...moves, m])} />
       <section className="side run-side" aria-label="Fight">
         <Readouts run={run} />
         <h1 aria-live="polite">{over ? (over.outcome === 'won' ? 'Won.' : over.outcome === 'drawn' ? 'A draw.' : 'Lost.') : myTurn ? (position.inCheck() ? 'You are in check.' : 'Your move.') : 'Thinking'}</h1>
         <p className="versus">
-          {fight.boss ? <><b>{fight.boss.name}.</b> {fight.boss.about}</> : <>Level {run.level}. The computer's personality: {STYLES[fight.style].name}.</>}
+          {fight.boss ? <><BossSprite id={fight.boss.id} size="small" /><b>{fight.boss.name}.</b> {fight.boss.about}</> : <>Level {run.level}. The computer's personality: {STYLES[fight.style].name}.</>}
         </p>
         {over && next && (
           <div className={`result ${over.outcome}`} role="status">
