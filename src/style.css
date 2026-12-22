@@ -292,7 +292,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .fight-rules h3 { font-size: 0.8rem; font-family: 'JetBrains Mono Variable', monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--soft); margin-top: 0.4rem; }
 /* What is special about this fight stands out; the rules that never change sit quietly under it. */
 .rules.special { display: grid; gap: 0.4rem; padding: 0; list-style: none; }
-.rules.special li { padding: 0.45rem 0.7rem; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; font-weight: 600; color: var(--ink);
+.rules.special li { padding: 0.45rem 0.7rem; border: 1.5px solid color-mix(in oklab, var(--accent) 55%, transparent); border-radius: 8px; font-weight: 600; color: var(--ink);
   background: color-mix(in oklab, var(--accent) 16%, transparent); }
 .rules.special li::before { display: none; }
 .rules.common { font-size: 0.88rem; color: var(--soft); }
