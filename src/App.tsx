@@ -18,6 +18,8 @@ const Credits = lazy(() => import('./Credits.tsx').then((m) => ({ default: m.Cre
 import { playCalmPlaylist, saveSettings, useSoundSettings } from './run/sound.ts';
 
 type Tab = 'play' | 'puzzles' | 'learn' | 'run' | 'credits';
+const HASH: Record<Tab, string> = { play: 'play', puzzles: 'puzzles', learn: 'learn', run: 'roguelite', credits: 'credits' };
+const tabFromHash = (): Tab => (Object.keys(HASH) as Tab[]).find((t) => `#${HASH[t]}` === location.hash) ?? 'play';
 const TABS: [Tab, string][] = [['play', 'Play'], ['puzzles', 'Puzzles'], ['learn', 'Learn'], ['run', 'Roguelite']];
 
 interface Game {
@@ -99,7 +101,17 @@ export function App() {
   }, [dark]);
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
   const sound = useSoundSettings();
-  const [tab, setTab] = useState<Tab>('play');
+  // The section lives in the address (#roguelite), so a refresh stays put, Back works, and a section can be linked to.
+  const [tab, setTab] = useState<Tab>(tabFromHash);
+  useEffect(() => {
+    const follow = () => setTab(tabFromHash());
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
+  }, []);
+  useEffect(() => {
+    const hash = tab === 'play' ? '' : `#${HASH[tab]}`;
+    if (location.hash !== hash) history.pushState(null, '', hash || location.pathname);
+  }, [tab]);
   const [problems, setProblems] = useState<Problem[] | null>(null);
   useEffect(() => {
     if (tab !== 'puzzles' || problems) return;

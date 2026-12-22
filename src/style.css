@@ -107,7 +107,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 @media (max-width: 900px), (max-aspect-ratio: 1/1) {
   :root { --board: min(100vw, 100dvh - 14rem, 760px); }
-  .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tabs { flex-wrap: wrap; row-gap: 0; }
   .tabs button { padding-inline: 0.6rem; white-space: nowrap; }
   .tabs .brand { display: none; }
   main { grid-template-columns: minmax(0, var(--board)); padding: 0 0 2rem; gap: 1rem; }
@@ -120,7 +120,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .switch input { width: 1.15rem; height: 1.15rem; accent-color: var(--mark); margin: 0; }
 .new .wide, .new .hint { grid-column: 1 / -1; }
 .new label.switch { display: flex; }
-.hint { color: var(--soft); font-size: 0.95rem; }
+.hint { color: var(--soft); font-size: 0.95rem; text-wrap: pretty; }
 .record { border-left: 3px solid var(--mark); padding-left: 0.7rem; }
 .puzzles { display: grid; gap: 0.5rem; justify-items: start; padding-top: 0.4rem; }
 .puzzles p { color: var(--soft); }
@@ -141,7 +141,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 /* --- Tabs, lessons and practice --- */
 .tabs { display: flex; gap: 0.25rem; border-bottom: 1.5px solid var(--line); }
-.tabs button { border: 0; padding: 0.45rem 0.9rem; color: var(--soft); font-weight: 650; margin-bottom: -1.5px; border-bottom: 3px solid transparent; }
+.tabs button { border: 0; border-radius: 0; padding: 0.45rem 0.9rem; color: var(--soft); font-weight: 650; margin-bottom: -1.5px; border-bottom: 3px solid transparent; }
 .tabs [aria-current] { color: var(--ink); border-bottom-color: var(--mark); }
 .step { background: var(--table-deep); border-radius: 6px; padding: 0.7rem 0.9rem; }
 .step b { margin-right: 0.35rem; }
@@ -193,7 +193,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 .difficulty { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.5rem; }
 .difficulty legend { font-family: 'JetBrains Mono Variable', monospace; font-size: 0.75rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--soft); margin-bottom: 0.6rem; }
-.difficulty label { display: grid; gap: 0.3rem; align-content: start; padding: 0.9rem; border-radius: 20px; background: var(--panel); cursor: pointer; transition: transform 250ms var(--spring), box-shadow 250ms var(--curve); }
+.difficulty label { display: grid; gap: 0.3rem; align-content: start; padding: 0.9rem; border-radius: 20px; background: var(--panel); cursor: pointer; transition: transform 250ms var(--curve), box-shadow 250ms var(--curve); }
 .difficulty label span { font-size: 0.88rem; color: var(--soft); line-height: 1.35; }
 .difficulty input { position: absolute; opacity: 0; pointer-events: none; }
 .difficulty .chosen { box-shadow: inset 0 0 0 2.5px var(--accent); transform: translateY(-2px); }
@@ -302,7 +302,8 @@ button:disabled { opacity: 0.45; cursor: default; }
 /* --- Roguelite: home, stats, sound, bosses --- */
 .run-head { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem 1.5rem; max-width: 1060px; margin: 0 auto; padding: 1rem clamp(1rem, 4vw, 2.5rem) 0; }
 .run-head .tabs { flex: 1; min-width: min(100%, 26rem); }
-.sound-settings { display: flex; gap: 1rem; padding-bottom: 0.5rem; }
+.sound-settings { display: flex; gap: 0.2rem; align-self: center; }
+.tabs .mute { font-size: 0.92rem; font-weight: 500; padding-inline: 0.4rem; }
 .run .switch { color: var(--soft); font-size: 0.92rem; }
 .run .switch input { accent-color: var(--accent); }
 .run-stage { padding-top: clamp(1rem, 3vh, 2rem); }
@@ -380,9 +381,9 @@ button:disabled { opacity: 0.45; cursor: default; }
 /* A long side panel scrolls; its parts must never be squashed into each other to fit. */
 .side > * { flex-shrink: 0; }
 @media (max-width: 900px), (max-aspect-ratio: 1/1) {
-  .run .tabs { flex-wrap: nowrap; }
+  .run .tabs { flex-wrap: wrap; }
   .run-head { gap: 0.2rem 1rem; padding-top: 0.6rem; }
-  .sound-settings { padding-bottom: 0.2rem; }
+
 }
 .run .mute { border-radius: 999px; padding: 0.3rem 0.85rem; font-size: 0.88rem; }
 .run .mute[aria-pressed='true'] { background: var(--ink); color: var(--ground); border-color: var(--ink); }

@@ -342,6 +342,9 @@ export function RunTab({ tabs, dark }: { tabs: ReactNode; dark: boolean }) {
     setHome(true);
   };
 
+  const screenName = home || !run ? 'home' : run.won && !run.cheered ? 'victory' : run.shop ? 'shop' : fighting ? 'fight' : 'before';
+  useEffect(() => { window.scrollTo(0, 0); }, [screenName, run?.level]); // each screen starts at its top
+
   let screen: ReactNode;
   if (home || !run) {
     screen = <Home meta={meta} run={run} summary={summary}
@@ -439,7 +442,7 @@ function Home({ meta, run, summary, choice, onChoose, difficulty, onDifficulty, 
       )}
       {run ? (
         <div className="continue">
-          <p>You have a run on {DIFFICULTIES[run.difficulty].name.toLowerCase()} at level {run.level}, with {run.hearts} {run.hearts === 1 ? 'heart' : 'hearts'} and {run.coins} coins.</p>
+          <p>You have a run on {DIFFICULTIES[run.difficulty].name} at level {run.level}, with {run.hearts} {run.hearts === 1 ? 'heart' : 'hearts'} and {run.coins} coins.</p>
           <div className="row">
             <button type="button" className="go" onClick={onContinue}>Continue the run</button>
             <button type="button" className={sure ? 'quiet sure' : 'quiet'} onBlur={() => setSure(false)} onClick={() => (sure ? onAbandon() : setSure(true))}>
@@ -449,7 +452,6 @@ function Home({ meta, run, summary, choice, onChoose, difficulty, onDifficulty, 
         </div>
       ) : (
         <>
-          <HowItWorks open={meta.runs === 0} />
           <fieldset className="difficulty">
             <legend>How hard</legend>
             {DIFFICULTIES.map((d, i) => (
@@ -460,13 +462,14 @@ function Home({ meta, run, summary, choice, onChoose, difficulty, onDifficulty, 
             ))}
           </fieldset>
           <button type="button" className="go" onClick={onStart}>Start a run</button>
+          <HowItWorks open={meta.runs === 0} />
         </>
       )}
       <p className="soft">Your run saves itself after every move, in this browser and, when you are logged in, to your account. Close the page or use Save and quit at any time, and carry on later, on any device you log in on.</p>
       <section className="upgrades">
         <h2>Lasting upgrades on {DIFFICULTIES[difficulty].name} <span className="stars"><Count value={meta.stars[difficulty]} /> stars</span></h2>
         <p className="soft">Stars are their own money, apart from the coins inside a run. Every run earns some, even a short one, and upgrades last for every run after.</p>
-        <p className="per-difficulty"><b>Stars and upgrades belong to one difficulty.</b> Stars earned on {DIFFICULTIES[difficulty].name} can only be spent here, and these upgrades only help runs on {DIFFICULTIES[difficulty].name}. Move up a difficulty and you start that one with no upgrades. Pick a difficulty above to see its stars and upgrades.</p>
+        <p className="per-difficulty"><b>Stars and upgrades belong to one difficulty.</b> Stars earned on {DIFFICULTIES[difficulty].name} can only be spent here, and these upgrades only help runs on {DIFFICULTIES[difficulty].name}. Move up a difficulty and you start that one with no upgrades.{!run && " Pick a difficulty above to see its stars and upgrades."}</p>
         <ul>
           {UPGRADES.map((u) => {
             const have = owned(meta, u.id, difficulty);
@@ -520,14 +523,12 @@ function Before({ run, onFight, onQuit }: { run: Run; onFight: () => void; onQui
           <p className="eyebrow">Boss</p>
           <h2>{fight.boss.name}</h2>
           <p>{fight.boss.about}</p>
-          <p className="soft">Its personality: <b>{STYLES[fight.style].name}</b>. {STYLES[fight.style].about} How to beat it: {STYLES[fight.style].tip}</p>
         </div>
       ) : (
         <div className="foe" key={run.level}>
           <BossSprite id={spriteFor(fight, run.level)} />
           <p>Level {run.level}. The computer's personality: <b>{STYLES[fight.style].name}</b>.</p>
-          <p>{STYLES[fight.style].about}</p>
-          <p className="soft">How to beat it: {STYLES[fight.style].tip}</p>
+
         </div>
       )}
       <div className="sides">
@@ -565,6 +566,7 @@ function FightView({ run, moves, meta, onMoves, onDone, onQuit }: {
   }, [fight, run.powers, moves]);
   const over = useMemo(() => fightOver(position), [position]);
   const [entering, setEntering] = useState(moves.length === 0);
+  const [giveUp, setGiveUp] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setEntering(false), fight.boss ? 3800 : 1400);
     return () => clearTimeout(timer);
@@ -609,7 +611,7 @@ function FightView({ run, moves, meta, onMoves, onDone, onQuit }: {
           <div>
             <p className="eyebrow">{fight.boss ? 'Boss' : `Level ${run.level}, ${chapterOf(run.level).name}`}</p>
             <p className="foe-name">{fight.boss ? fight.boss.name : STYLES[fight.style].name}</p>
-            <p className="versus">{fight.boss ? fight.boss.about : 'The computer\'s personality for this fight.'}</p>
+            <p className="versus">{fight.boss ? fight.boss.about : STYLES[fight.style].about}</p>
           </div>
         </div>
         {over && next && (
@@ -623,7 +625,10 @@ function FightView({ run, moves, meta, onMoves, onDone, onQuit }: {
         {!over && (
           <div className="row">
             <button type="button" className="quiet" onClick={onQuit}>Save and quit</button>
-            <button type="button" className="quiet" onClick={() => onDone(afterFight(run, 'lost', [], meta), record('lost'))}>Give up this fight (costs a heart)</button>
+            <button type="button" className={giveUp ? 'quiet sure' : 'quiet'} onBlur={() => setGiveUp(false)}
+              onClick={() => (giveUp ? onDone(afterFight(run, 'lost', [], meta), record('lost')) : setGiveUp(true))}>
+              {giveUp ? (run.hearts <= 1 ? 'Really give up? It is your last heart, so the run ends.' : 'Really give up? You lose a heart.') : 'Give up this fight (costs a heart)'}
+            </button>
           </div>
         )}
         <div className="sides small">
