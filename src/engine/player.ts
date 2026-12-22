@@ -7,11 +7,11 @@ import { NO_MOVE, isCastle, type Move, type Position } from './position.ts';
 import { forget, isMateScore, search, type SearchLimits, type SearchResult } from './search.ts';
 
 export const LEVELS = {
-  beginner: { name: 'Beginner', rating: 'about 900', depth: 1, slack: 160 },
-  casual: { name: 'Casual', rating: 'about 1300', depth: 2, slack: 90 },
-  club: { name: 'Club', rating: 'about 1800', depth: 4, slack: 35 },
-  strong: { name: 'Strong', rating: '2100 or more', depth: 7, slack: 0 },
-  best: { name: 'Best', rating: '2400 or more', time: 2000, slack: 0 },
+  beginner: { name: 'Beginner', rating: 'about 900 on Lichess', depth: 1, slack: 160 },
+  casual: { name: 'Casual', rating: 'about 1300 on Lichess', depth: 2, slack: 90 },
+  club: { name: 'Club', rating: 'about 1800 on Lichess', depth: 4, slack: 35 },
+  strong: { name: 'Strong', rating: '2100 or more on Lichess', depth: 7, slack: 0 },
+  best: { name: 'Best', rating: '2400 or more on Lichess', time: 2000, slack: 0 },
 } as const;
 export type Level = keyof typeof LEVELS;
 

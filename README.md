@@ -47,7 +47,7 @@ To get closer to ratings against people, each level also played 32 games against
 | | 1900 | 16 | 14 | 2 | 2060 |
 | Strong | 1900 | 31 | 1 | 0 | well above 1900 |
 
-The game shows the rounded result next to each level: Beginner about 900, Casual about 1300, Club about 1800, Strong 2100 or more, Best 2400 or more. Treat them as rough. Maia only covers 1100 to 1900, it plays its first instinct without looking ahead, and the estimates move with the opponent. To repeat them, see `bench/match.ts`.
+The game shows the rounded result next to each level: Beginner about 900, Casual about 1300, Club about 1800, Strong 2100 or more, Best 2400 or more. These are Lichess numbers, which usually run higher than chess.com or official ratings, especially for beginners. Treat them as rough: 32 games leave about 100 points of doubt either way, Maia only covers 1100 to 1900, it plays its first instinct without looking ahead, and the estimates move with the opponent. To repeat them, see `bench/match.ts`.
 
 ## Beyond a plain game
 
