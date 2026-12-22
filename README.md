@@ -71,7 +71,7 @@ The game shows the rounded result next to each level: Beginner about 900, Casual
 
 ### Credits
 
-The game was designed and made by [JDKAL04](https://github.com/JDKAL04). The Credits page in the game lists the music, data, fonts and tools it uses.
+The game was designed and made by Jaideep K ([JDKAL04](https://github.com/JDKAL04)). The Credits page in the game lists the music, data, fonts and tools it uses.
 
 ### Data
 

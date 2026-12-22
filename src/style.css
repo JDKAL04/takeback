@@ -369,3 +369,19 @@ button:disabled { opacity: 0.45; cursor: default; }
 }
 .run .mute { border-radius: 999px; padding: 0.3rem 0.85rem; font-size: 0.88rem; }
 .run .mute[aria-pressed='true'] { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+
+/* --- Light mode (dark is the default) --- */
+[data-theme='light'] {
+  color-scheme: light;
+  --table: #eaf1f0;
+  --table-deep: #dbe7e5;
+  --ink: #12292d;
+  --soft: #4a6366;
+  --line: #b4c9c6;
+  --mark: #f0c23a;
+}
+[data-theme='light'] .main { color: #12292d; }
+[data-theme='light'] .promote { box-shadow: 0 0 0 100vmax rgb(18 41 45 / 0.35); }
+[data-theme='light'] .new option, [data-theme='light'] .band option { background: #ffffff; }
+.tabs .theme { border: 0; padding: 0.45rem 0.4rem; font-size: 0.92rem; color: var(--soft); white-space: nowrap; align-self: center; margin-left: 0.4rem; }
+.tabs .theme:hover { color: var(--ink); }

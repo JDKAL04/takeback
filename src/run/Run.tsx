@@ -65,7 +65,8 @@ const THEMES = [
   { ground: '#3a1c24', ink: '#fbeee0', soft: '#d8bcc0', accent: '#ffe27a', onAccent: '#3a1c24', panel: '#4a2530' },
   { ground: '#0a2429', ink: '#fbeee0', soft: '#a9c2c1', accent: '#f07050', onAccent: '#1a0d08', panel: '#103238' },
 ];
-function themeFor(level: number): CSSProperties {
+/** In dark mode every chapter sits on a dark ground, and its light colour becomes the accent. */
+function themeFor(level: number, dark = false): CSSProperties {
   const index = Math.min(CHAPTERS.indexOf(CHAPTERS.find((c) => c.kind === chapterOf(level).kind)!), THEMES.length - 1);
   const here = THEMES[index];
   const next = THEMES[Math.min(index + 1, THEMES.length - 1)];
@@ -73,6 +74,13 @@ function themeFor(level: number): CSSProperties {
   const chapter = chapterOf(level);
   const lean = level > FINAL ? 30 : Math.round(((level - chapter.first) / Math.max(1, chapter.last - chapter.first + 1)) * 35);
   const mix = (a: string, b: string) => `color-mix(in oklab, ${a}, ${b} ${lean}%)`;
+  if (dark) {
+    const ground = `color-mix(in oklab, ${mix(here.ground, next.ground)}, #0a1517 78%)`;
+    return {
+      '--ground': ground, '--panel': `color-mix(in oklab, ${here.ground}, #0a1517 64%)`, '--ink': '#fbeee0', '--soft': '#cdbfb3',
+      '--accent': index < 2 ? here.ground : here.accent, '--on-accent': '#1a0f0b',
+    } as CSSProperties;
+  }
   return { '--ground': mix(here.ground, next.ground), '--ink': here.ink, '--soft': here.soft, '--accent': here.accent, '--on-accent': here.onAccent, '--panel': mix(here.panel, next.panel) } as CSSProperties;
 }
 
@@ -205,7 +213,7 @@ function Route({ level }: { level: number }) {
   );
 }
 
-export function RunTab({ tabs }: { tabs: ReactNode }) {
+export function RunTab({ tabs, dark }: { tabs: ReactNode; dark: boolean }) {
   const [meta, setMeta] = useState<Meta>(() => readMeta(load<Meta>(META)));
   const [saved, setSaved] = useState<Saved | null>(() => load<Saved>(RUN));
   const [difficulty, setDifficulty] = useState(() => saved?.run.difficulty ?? 0);
@@ -267,7 +275,7 @@ export function RunTab({ tabs }: { tabs: ReactNode }) {
 
   const run = saved?.run ?? null;
   const fight = useMemo(() => (run ? fightFor(run) : null), [run]);
-  const style = themeFor(home || !run ? 1 : run.level);
+  const style = themeFor(home || !run ? 1 : run.level, dark);
   const chapterIndex = run && !home ? CHAPTERS.findIndex((c) => c.kind === chapterOf(run.level).kind) : 0;
 
   // Each level has its own lofi, uptempo for a boss; the calm screens play the arcade tracks. It stops when the tab is left.

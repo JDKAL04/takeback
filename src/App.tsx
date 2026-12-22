@@ -36,6 +36,7 @@ const newGame = (side: Side, level: Level, style: Style = 'plain', mirror = fals
 /** What the New game form offers next time. Each game keeps its own. */
 const MIRROR = 'chess.mirror';
 const CONTRAST = 'chess.contrast';
+const THEME = 'chess.theme';
 const remembered = (key: string) => {
   try {
     return localStorage.getItem(key) === 'on';
@@ -79,6 +80,20 @@ export function App() {
   const [notStored, setNotStored] = useState(false);
   const [mirrorNext, setMirrorNext] = useState(() => remembered(MIRROR));
   const [contrast, setContrast] = useState(() => remembered(CONTRAST));
+  const [dark, setDark] = useState(() => {
+    try {
+      return localStorage.getItem(THEME) !== 'light';
+    } catch {
+      return true;
+    }
+  });
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0f2f35' : '#eaf1f0');
+    try {
+      localStorage.setItem(THEME, dark ? 'dark' : 'light');
+    } catch { /* only a setting */ }
+  }, [dark]);
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
   const [tab, setTab] = useState<Tab>('play');
   const [problems, setProblems] = useState<Problem[] | null>(null);
@@ -178,6 +193,7 @@ export function App() {
           window.scrollTo(0, 0);
         }}>{id === 'run' ? <><span className="long">Unlimited </span>roguelike</> : label}</button>
       ))}
+      <button type="button" className="theme" aria-pressed={dark} onClick={() => setDark(!dark)}>{dark ? 'Dark mode: on' : 'Dark mode: off'}</button>
       <button type="button" className="source" aria-current={tab === 'credits' ? 'page' : undefined} onClick={() => { setPuzzle(null); setTab('credits'); window.scrollTo(0, 0); }}>Credits</button>
     </nav>
   );
@@ -185,7 +201,7 @@ export function App() {
   const page = (content: ReactNode) => <div className="app"><header className="site-head">{tabs}</header>{content}</div>;
 
   if (tab === 'credits') return page(<Credits />);
-  if (tab === 'run') return <div className="app"><RunTab tabs={tabs} /></div>;
+  if (tab === 'run') return <div className="app"><RunTab tabs={tabs} dark={dark} /></div>;
 
   if (tab === 'learn') {
     return page(
