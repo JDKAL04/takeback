@@ -100,3 +100,27 @@ button:disabled { opacity: 0.45; cursor: default; }
   .side { padding-inline: 1rem; max-height: none; overflow: visible; }
   h1 { min-height: 0; font-size: 2.4rem; }
 }
+
+/* --- Settings, record and puzzles --- */
+.switch { display: flex; gap: 0.5rem; align-items: center; color: var(--soft); cursor: pointer; }
+.switch input { width: 1.15rem; height: 1.15rem; accent-color: var(--mark); margin: 0; }
+.new .wide, .new .hint { grid-column: 1 / -1; }
+.new label.switch { display: flex; }
+.hint { color: var(--soft); font-size: 0.95rem; }
+.record { border-left: 3px solid var(--mark); padding-left: 0.7rem; }
+.puzzles { display: grid; gap: 0.5rem; justify-items: start; padding-top: 0.4rem; }
+.puzzles p { color: var(--soft); }
+
+/* High contrast: strong difference between squares and between the two sides, and nothing that depends on telling red from green. */
+[data-contrast] {
+  --light: #e9edf2;
+  --dark: #5d7290;
+  --white: #ffffff;
+  --black: #0b0b0f;
+  --mark: #ffd21f;
+}
+[data-contrast] .square.light { color: #1d2a3d; }
+[data-contrast] .square.dark { color: #ffffff; }
+[data-contrast] .square.last::before { opacity: 1; background: none; box-shadow: inset 0 0 0 clamp(3px, 0.8vmin, 6px) var(--black); }
+[data-contrast] .piece.white .shape { stroke-width: 6; }
+[data-contrast] .piece.black .shape { stroke-width: 4; }

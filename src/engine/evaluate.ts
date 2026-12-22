@@ -56,6 +56,14 @@ const KNIGHT_STEPS = [33, 31, 18, 14, -14, -18, -31, -33];
 const DIAGONALS = [17, 15, -15, -17];
 const STRAIGHTS = [16, 1, -1, -16];
 
+/** Changes a personality makes to the scoring. See STYLES in player.ts. */
+export const tilt = {
+  knight: 0,
+  bishop: 0,
+  /** This side wants to keep pieces on the board while it is behind: -1 for neither. */
+  keeper: -1,
+};
+
 const pawnsOn = [new Int8Array(10), new Int8Array(10)]; // per file, with an empty file on both sides
 const front = [new Int8Array(10), new Int8Array(10)];   // the pawn furthest back on each file, from its own side
 const pieces = new Int16Array(32);
@@ -66,6 +74,7 @@ export function evaluate(position: Position): number {
   let end = 0;
   let weight = 0;
   let count = 0;
+  let material = 0;
   const bishops = [0, 0];
   for (const side of [WHITE, BLACK]) {
     pawnsOn[side].fill(0);
@@ -81,6 +90,10 @@ export function evaluate(position: Position): number {
     middle += sign * MIDDLE[piece * 128 + sq];
     end += sign * END[piece * 128 + sq];
     weight += WEIGHT[kind];
+    material += sign * VALUE[kind];
+    const liking = kind === KNIGHT ? tilt.knight : kind === BISHOP ? tilt.bishop : 0;
+    middle += sign * liking;
+    end += sign * liking;
     if (kind === BISHOP) bishops[side]++;
     if (kind === PAWN) {
       const file = fileOf(sq) + 1;
@@ -146,7 +159,11 @@ export function evaluate(position: Position): number {
   }
 
   const mix = Math.min(weight, FULL_WEIGHT);
-  const score = Math.trunc((middle * mix + end * (FULL_WEIGHT - mix)) / FULL_WEIGHT);
+  let score = Math.trunc((middle * mix + end * (FULL_WEIGHT - mix)) / FULL_WEIGHT);
+  if (tilt.keeper >= 0) {
+    const sign = tilt.keeper === WHITE ? 1 : -1;
+    if (sign * material < -50) score += sign * weight * 8; // every piece still on the board is worth more to it
+  }
   return (position.turn === WHITE ? score : -score) + 10;
 }
 

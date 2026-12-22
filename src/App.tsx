@@ -4,21 +4,40 @@ import { Board } from './Board.tsx';
 import { hasAccounts } from './cloud.ts';
 import { askComputer } from './computer.ts';
 import { pgn, san } from './engine/notation.ts';
-import { LEVELS, type Level } from './engine/player.ts';
+import { LEVELS, STYLES, type Level, type Style } from './engine/player.ts';
 import { BLACK, Position, WHITE, sideOf, kindOf, type Move, type Result, type Side } from './engine/position.ts';
 import { loadAll, readMoves, storeAll, writeMove, type SavedGame } from './saves.ts';
 import { Piece } from './pieces.tsx';
+import { PuzzleList, PuzzleView, usePuzzles, type Puzzle } from './Puzzles.tsx';
 
 interface Game {
   id: string;
   side: Side;
   level: Level;
+  style: Style;
   moves: Move[];
   resigned: boolean;
+  takebacks: number;
 }
 
 const NONE: Move[] = [];
-const newGame = (side: Side, level: Level): Game => ({ id: crypto.randomUUID(), side, level, moves: [], resigned: false });
+const newGame = (side: Side, level: Level, style: Style = 'plain'): Game => ({ id: crypto.randomUUID(), side, level, style, moves: [], resigned: false, takebacks: 0 });
+
+/** A setting, not part of a game: the computer thinks as long as the person did on their last move. */
+const MIRROR = 'chess.mirror';
+const CONTRAST = 'chess.contrast';
+const remembered = (key: string) => {
+  try {
+    return localStorage.getItem(key) === 'on';
+  } catch {
+    return false;
+  }
+};
+const remember = (key: string, on: boolean) => {
+  try {
+    localStorage.setItem(key, on ? 'on' : 'off');
+  } catch { /* only a setting */ }
+};
 
 function positionAfter(moves: Move[]) {
   const position = new Position();
@@ -36,7 +55,7 @@ function open(save: SavedGame): Game | null {
   const moves = readMoves(save.moves);
   if (!moves) return null;
   const { id, side, level } = save;
-  return { id, side, level, moves, resigned: save.result !== '*' && !positionAfter(moves).result() };
+  return { id, side, level, style: save.style ?? 'plain', moves, resigned: save.result !== '*' && !positionAfter(moves).result(), takebacks: save.takebacks ?? 0 };
 }
 
 export function App() {
@@ -48,8 +67,14 @@ export function App() {
   const [looking, setLooking] = useState<number | null>(null); // the half-move being looked back at
   const [turned, setTurned] = useState(false);
   const [notStored, setNotStored] = useState(false);
+  const [mirror, setMirror] = useState(() => remembered(MIRROR));
+  const [contrast, setContrast] = useState(() => remembered(CONTRAST));
+  const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
+  const { waiting, looking: lookingThrough, finish } = usePuzzles(saves);
+  const spent = useRef(0); // milliseconds the person took for their last move
+  const turnStarted = useRef(0);
 
-  const { moves, side, level } = game;
+  const { moves, side, level, style } = game;
   const shown = looking ?? moves.length;
   const now = useMemo(() => positionAfter(moves), [moves]);
   const position = useMemo(() => (shown === moves.length ? now : positionAfter(moves.slice(0, shown))), [now, moves, shown]);
@@ -70,26 +95,40 @@ export function App() {
     setLooking(null);
     setGame((g) => ({ ...g, moves: [...g.moves, move] }));
   }, []);
+  const playMine = (move: Move) => {
+    spent.current = performance.now() - turnStarted.current;
+    play(move);
+  };
+  useEffect(() => {
+    if (myTurn) turnStarted.current = performance.now();
+  }, [myTurn, moves.length, game.id]);
+  const mirrorTime = Math.min(30_000, Math.max(200, spent.current));
 
   useEffect(() => {
     if (over || now.turn === side) return;
-    return askComputer(moves, level, play);
-  }, [moves, side, level, over, now, play]);
+    return askComputer(moves, level, { style, time: mirror && spent.current ? mirrorTime : undefined }, play);
+    // mirrorTime is read when the computer's turn starts; it changing later must not restart the search
+  }, [moves, side, level, style, mirror, over, now, play]);
+
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-contrast', contrast);
+    remember(CONTRAST, contrast);
+  }, [contrast]);
 
   // Save after every change. An untouched game is not worth keeping.
   const lastSaved = useRef('');
   useEffect(() => {
     if (!moves.length) return;
-    const save = { id: game.id, side, level, moves: moves.map(writeMove).join(' '), result: resultOf(game, ended) };
+    const save = { id: game.id, side, level, style, moves: moves.map(writeMove).join(' '), result: resultOf(game, ended), takebacks: game.takebacks };
     const text = JSON.stringify(save);
     if (text === lastSaved.current) return;
     lastSaved.current = text;
     setSaves((all) => {
       const old = all.find((s) => s.id === save.id);
-      if (old && old.moves === save.moves && old.result === save.result) return all;
+      if (old && old.moves === save.moves && old.result === save.result && old.takebacks === save.takebacks) return all;
       return [{ ...save, updated: new Date().toISOString() }, ...all.filter((s) => s.id !== save.id)];
     });
-  }, [game, ended, moves, side, level]);
+  }, [game, ended, moves, side, level, style]);
   useEffect(() => setNotStored(!storeAll(saves)), [saves]);
 
   const start = (next: Game) => {
@@ -101,7 +140,7 @@ export function App() {
     // Back to the person's own last move, also when the computer is still thinking.
     const back = now.turn === side ? 2 : 1;
     setLooking(null);
-    setGame((g) => ({ ...g, moves: g.moves.slice(0, Math.max(0, g.moves.length - back)), resigned: false }));
+    setGame((g) => ({ ...g, moves: g.moves.slice(0, Math.max(0, g.moves.length - back)), resigned: false, takebacks: g.takebacks + 1 }));
   };
   const leave = () => {
     lastSaved.current = '';
@@ -109,14 +148,31 @@ export function App() {
     start(newGame(WHITE, 'casual'));
   };
   const canUndo = moves.length > (side === WHITE ? 0 : 1);
+  const contrastSwitch = (
+    <label className="switch"><input type="checkbox" checked={contrast} onChange={(e) => setContrast(e.target.checked)} /> High-contrast board</label>
+  );
+
+  if (puzzle) {
+    const next = waiting.find((p) => p.save.id !== puzzle.save.id || p.index !== puzzle.index);
+    return (
+      <div className="app">
+        <PuzzleView key={puzzle.save.id + puzzle.index} puzzle={puzzle} onDone={() => finish(puzzle)}
+          onNext={next && (() => setPuzzle(next))} onLeave={() => setPuzzle(null)} />
+      </div>
+    );
+  }
 
   return (
     <div className="app">
       <main>
-        <Board position={position} view={(side ^ (turned ? 1 : 0)) as Side} lastMove={moves[shown - 1]} moves={possible} onMove={play} />
+        <Board position={position} view={(side ^ (turned ? 1 : 0)) as Side} lastMove={moves[shown - 1]} moves={possible} onMove={playMine} />
         <section className="side" aria-label="Game">
           <h1 aria-live="polite">{headline(game, now, ended, myTurn)}</h1>
-          <p className="versus">You play {side === WHITE ? 'white' : 'black'}. The computer plays at {LEVELS[level].name.toLowerCase()} level.</p>
+          <p className="versus">
+            You play {side === WHITE ? 'white' : 'black'}. The computer plays at {LEVELS[level].name.toLowerCase()} level{style !== 'plain' && <>, and is {STYLES[style].name.toLowerCase()}: {STYLES[style].about.charAt(0).toLowerCase() + STYLES[style].about.slice(1)}</>}{style === 'plain' && '.'}
+            {mirror && ` It thinks as long as you took for your last move${spent.current ? ` (${(mirrorTime / 1000).toFixed(1)} s)` : ''}.`}
+          </p>
+          <Record saves={saves} game={game} />
           <Captured position={position} />
           <Moves written={written} shown={shown} onLook={(n) => setLooking(n === moves.length ? null : n)} />
           <div className="actions">
@@ -127,7 +183,12 @@ export function App() {
               : <Confirm label="Resign" sure="Really resign?" disabled={!moves.length} onYes={() => setGame({ ...game, resigned: true })} />}
           </div>
           {notStored && <p className="warning" role="alert">This browser is not storing data, so your games will be gone when you close the page.</p>}
-          <NewGame level={level} onStart={(s, l) => start(newGame(s, l))} />
+          <PuzzleList waiting={waiting} looking={lookingThrough} onStart={() => setPuzzle(waiting[0])} />
+          <NewGame level={level} style={style} mirror={mirror} onStart={(s, l, st, m) => {
+            setMirror(m);
+            remember(MIRROR, m);
+            start(newGame(s, l, st));
+          }} />
           <Saves saves={saves} current={game.id}
             onOpen={(save) => {
               const opened = open(save);
@@ -135,6 +196,7 @@ export function App() {
             }}
             onDelete={(id) => setSaves((all) => all.map((s) => (s.id === id ? { ...s, moves: '', deleted: true, updated: new Date().toISOString() } : s)))} />
           {hasAccounts && <Account saves={saves} onSaves={setSaves} onLeave={leave} />}
+          {contrastSwitch}
         </section>
       </main>
     </div>
@@ -185,18 +247,25 @@ function Moves({ written, shown, onLook }: { written: string[]; shown: number; o
   );
 }
 
-function NewGame({ level, onStart }: { level: Level; onStart: (side: Side, level: Level) => void }) {
+function NewGame({ level, style, mirror, onStart }: { level: Level; style: Style; mirror: boolean; onStart: (side: Side, level: Level, style: Style, mirror: boolean) => void }) {
   const [side, setSide] = useState<'white' | 'black' | 'random'>('white');
   const [chosen, setChosen] = useState(level);
+  const [manner, setManner] = useState(style);
+  const [mirrored, setMirrored] = useState(mirror);
   return (
     <form className="new" onSubmit={(event) => {
       event.preventDefault();
-      onStart(side === 'random' ? (Math.random() < 0.5 ? WHITE : BLACK) : side === 'white' ? WHITE : BLACK, chosen);
+      onStart(side === 'random' ? (Math.random() < 0.5 ? WHITE : BLACK) : side === 'white' ? WHITE : BLACK, chosen, manner, mirrored);
     }}>
       <h2>New game</h2>
-      <label>Opponent
+      <label>Strength
         <select value={chosen} onChange={(e) => setChosen(e.target.value as Level)}>
           {Object.entries(LEVELS).map(([id, { name }]) => <option key={id} value={id}>{name}</option>)}
+        </select>
+      </label>
+      <label>Manner
+        <select value={manner} onChange={(e) => setManner(e.target.value as Style)}>
+          {Object.entries(STYLES).map(([id, { name }]) => <option key={id} value={id}>{name}</option>)}
         </select>
       </label>
       <label>You play
@@ -206,6 +275,8 @@ function NewGame({ level, onStart }: { level: Level; onStart: (side: Side, level
           <option value="random">Either</option>
         </select>
       </label>
+      <label className="switch wide"><input type="checkbox" checked={mirrored} onChange={(e) => setMirrored(e.target.checked)} /> The computer takes as long as you did</label>
+      <p className="hint">{STYLES[manner].about}</p>
       <button type="submit" className="main">Start</button>
     </form>
   );
@@ -222,13 +293,36 @@ function Saves({ saves, current, onOpen, onDelete }: { saves: SavedGame[]; curre
           <li key={save.id}>
             <button type="button" className="open" onClick={() => onOpen(save)}>
               {describe(save)}
-              <small>{LEVELS[save.level].name}, move {Math.ceil(save.moves.split(' ').length / 2)}, {new Date(save.updated).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</small>
+              <small>{opponentName(save.level, save.style ?? 'plain')}, move {Math.ceil(save.moves.split(' ').length / 2)}, {new Date(save.updated).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</small>
             </button>
             <Confirm label="Delete" sure="Really delete?" onYes={() => onDelete(save.id)} />
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+const opponentName = (level: Level, style: Style) => `${LEVELS[level].name}${style === 'plain' ? '' : `, ${STYLES[style].name.toLowerCase()}`}`;
+
+const won = (save: SavedGame) => save.result !== '*' && save.result !== '1/2-1/2' && (save.result === '1-0') === (save.side === WHITE);
+const lost = (save: SavedGame) => save.result !== '*' && save.result !== '1/2-1/2' && !won(save);
+
+/** The person's history with this exact opponent, from the saved games. Take-backs count in it. */
+function Record({ saves, game }: { saves: SavedGame[]; game: Game }) {
+  const past = saves.filter((s) => !s.deleted && s.id !== game.id && s.result !== '*' && s.level === game.level && (s.style ?? 'plain') === game.style);
+  if (!past.length) return null;
+  const wins = past.filter(won).length;
+  const losses = past.filter(lost).length;
+  const draws = past.length - wins - losses;
+  const backs = past.reduce((sum, s) => sum + (s.takebacks ?? 0), 0);
+  const last = past[0].takebacks ?? 0; // saves are newest first
+  return (
+    <p className="record">
+      Against this opponent: {wins} won, {losses} lost{draws ? `, ${draws} drawn` : ''}.
+      {' '}{backs ? `You took back ${backs === 1 ? 'one move' : `${backs} moves`} in those games${last ? `, ${last} of them last time` : ''}.` : 'You never took a move back.'}
+      {game.takebacks > 0 && ` This game: ${game.takebacks}.`}
+    </p>
   );
 }
 
@@ -251,7 +345,7 @@ function Confirm({ label, sure, disabled, onYes }: { label: string; sure: string
 }
 
 function download(game: Game, written: string[], ended: Result | null) {
-  const computer = `Computer (${LEVELS[game.level].name})`;
+  const computer = `Computer (${opponentName(game.level, game.style)})`;
   const text = pgn(written, {
     white: game.side === WHITE ? 'You' : computer, black: game.side === BLACK ? 'You' : computer, date: new Date(), result: resultOf(game, ended),
   });

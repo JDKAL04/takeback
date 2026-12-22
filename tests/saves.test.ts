@@ -17,7 +17,9 @@ describe('saved games', () => {
 
   it('recognises damaged saves', () => {
     expect(isSavedGame(game('a', '2026-01-01'))).toBe(true);
-    for (const bad of [null, 1, {}, { ...game('a', '2026-01-01'), level: 'god' }, { ...game('a', 'never') }, { ...game('a', '2026-01-01'), side: 2 }]) expect(isSavedGame(bad)).toBe(false);
+    for (const bad of [null, 1, {}, { ...game('a', '2026-01-01'), level: 'god' }, { ...game('a', 'never') }, { ...game('a', '2026-01-01'), side: 2 },
+      { ...game('a', '2026-01-01'), style: 'toString' }, { ...game('a', '2026-01-01'), takebacks: -1 }]) expect(isSavedGame(bad)).toBe(false);
+    expect(isSavedGame(game('a', '2026-01-01', { style: 'moody', takebacks: 3 }))).toBe(true);
   });
 
   it('keeps the newest copy of each game, and a deletion counts as a change', () => {
@@ -78,6 +80,14 @@ describe('the database', () => {
     expect((await as(ANN, 'select moves from games')).rows).toEqual([{ moves: 'e2e4' }]);
     await save(ANN, 'e2e4 e7e5', '2026-01-05');
     expect((await as(ANN, 'select moves from games')).rows).toEqual([{ moves: 'e2e4 e7e5' }]);
+  });
+
+  it('keeps the personality and the take-backs, with defaults for older copies', async () => {
+    const id = '33333333-3333-4333-8333-333333333333';
+    await as(ANN, `insert into games (id, side, level, style, moves, result, updated, takebacks) values ($1, 0, 'club', 'moody', '', '*', now(), 4)`, [id]);
+    expect((await as(ANN, 'select style, takebacks from games where id = $1', [id])).rows).toEqual([{ style: 'moody', takebacks: 4 }]);
+    expect((await as(ANN, 'select style, takebacks from games where id = $1', [ID])).rows).toEqual([{ style: 'plain', takebacks: 0 }]);
+    await expect(as(ANN, `update games set takebacks = -1, updated = now() + interval '1 minute' where id = $1`, [id])).rejects.toThrow(/check constraint/);
   });
 
   it('refuses anything that is not a list of moves', async () => {

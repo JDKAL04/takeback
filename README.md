@@ -36,6 +36,14 @@ Each strength played 40 games against Stockfish 19 (the "lite" version for brows
 
 In the game, Best takes 2 seconds a move. These numbers are on Stockfish's own scale at very fast speeds, so they show that each level beats the one before. They are not a rating against people. To repeat them, see `bench/match.ts`.
 
+## Beyond a plain game
+
+- **Puzzles from your own games.** After each finished game the computer goes back over your moves. Where you played something much worse than you could have, that position becomes a puzzle: find the better move. Puzzles are kept in your browser.
+- **Personalities.** On top of its strength, the computer can be a knight lover (rates knights above bishops), stubborn (won't trade pieces while it is behind), never castle, or be moody (plays at once when it is winning, and slowly when it is losing). Each is a change to how it scores positions, not a new rule.
+- **A clock that copies you.** If you choose, the computer thinks exactly as long as you took for your last move.
+- **A record per opponent.** Your wins, losses and take-backs against each strength and personality, from your saved games.
+- **High-contrast board** for low vision and colour blindness.
+
 ## How the computer thinks
 
 It looks one half-move deeper at a time until its time is up. Most of the work goes into not looking: moves that can't change the result are skipped (alpha-beta), positions it has seen are remembered, unlikely moves are searched less deeply, and exchanges are always played to the end before the position is scored. The score counts pieces, their squares and freedom, pawn structure and king safety. The weaker levels look less far ahead, and sometimes pick a move that is only nearly the best.
@@ -48,6 +56,8 @@ It runs in a Web Worker, so the board never freezes.
 | `src/engine/evaluate.ts` | How good a position is |
 | `src/engine/search.ts` | Looking ahead |
 | `src/engine/notation.ts` | Written moves and PGN |
+| `src/engine/player.ts` | Strengths and personalities |
+| `src/engine/puzzles.ts` | Finding puzzles in a finished game |
 | `src/saves.ts`, `src/cloud.ts` | Saved games, in the browser and in an account |
 
 ## Accounts (optional)
