@@ -1,5 +1,7 @@
 # Takeback
 
+**Play it at [takeback-chess.vercel.app](https://takeback-chess.vercel.app).**
+
 Play chess against the computer in your browser, at five strengths. The rules, the computer player and the pieces were made from scratch for this game.
 
 ![A finished game](docs/game.png)
