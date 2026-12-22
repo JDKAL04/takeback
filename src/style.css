@@ -536,3 +536,4 @@ kbd { font-family: 'JetBrains Mono Variable', monospace; font-size: 0.72em; padd
 .volume-panel output { font-family: 'JetBrains Mono Variable', monospace; font-size: 0.8rem; color: var(--ink); }
 .volume-panel input[type='range'] { writing-mode: vertical-lr; direction: rtl; width: 1.5rem; height: 8rem; margin: 0; accent-color: var(--mark); cursor: pointer; }
 .volume-panel .volume-off { font-size: 0.8rem; padding: 0.2rem 0.6rem; }
+.now-playing .waiting { color: var(--soft); }

@@ -37,6 +37,8 @@ if (typeof window !== 'undefined') {
     const retry = waiting;
     waiting = null;
     retry?.();
+    // A track the browser started but kept paused is started again now that it is allowed.
+    if (!retry && track && track.paused && settings.music) void track.play().catch(() => undefined);
   };
   for (const kind of ['pointerdown', 'pointerup', 'keydown', 'touchend', 'click']) window.addEventListener(kind, go, { capture: true });
 }
@@ -146,6 +148,19 @@ export function useNowPlaying() {
     return () => songListeners.delete(tell);
   }, () => nowPlaying, () => null);
 }
+/** True while the browser has held the music back until the visitor clicks, taps or presses a key. */
+let blocked = false;
+function setBlocked(value: boolean) {
+  if (value === blocked) return;
+  blocked = value;
+  songListeners.forEach((tell) => tell());
+}
+export function useMusicBlocked() {
+  return useSyncExternalStore((tell) => {
+    songListeners.add(tell);
+    return () => songListeners.delete(tell);
+  }, () => blocked && settings.music > 0, () => false);
+}
 
 /** CC0 lofi from OpenGameArt (see the credits). Ordinary fights get calm ones; bosses get faster, harder ones. */
 const CALM = [
@@ -190,16 +205,26 @@ export function playTrack(src: string, next?: (index: number) => string, key = s
     audioTrack.onended = () => {
       if (track === audioTrack && next) start(next(++index));
     };
-    void audioTrack.play().then(() => {
-      acted = true;
-      if (track === audioTrack) setNowPlaying(SONGS[file.split('/').pop() ?? ''] ?? null);
-    }, () => {
+    const held = () => {
       // Not allowed yet: try again on the visitor's next click, tap or key.
       if (track !== audioTrack) return;
+      audioTrack.pause();
       track = undefined;
       playing = '';
       waiting = () => playTrack(src, next, key);
-    });
+      setNowPlaying(null);
+      setBlocked(true);
+    };
+    void audioTrack.play().then(() => {
+      // Some browsers report success but keep the track paused; check before calling it playing.
+      setTimeout(() => {
+        if (track !== audioTrack) return;
+        if (audioTrack.paused) return held();
+        acted = true;
+        setBlocked(false);
+        setNowPlaying(SONGS[file.split('/').pop() ?? ''] ?? null);
+      }, 250);
+    }, held);
     let v = 0;
     const fade = setInterval(() => {
       if (track !== audioTrack) return clearInterval(fade);
