@@ -276,6 +276,7 @@ export function RunTab({ tabs, dark }: { tabs: ReactNode; dark: boolean }) {
   const [home, setHome] = useState(true); // the roguelite's own home: start, continue, upgrades, stats
   const [fighting, setFighting] = useState(false);
   const sound = useSoundSettings();
+  const musicOn = sound.music > 0;
 
   useEffect(() => store(META, meta), [meta]);
   useEffect(() => store(RUN, saved), [saved]);
@@ -338,10 +339,10 @@ export function RunTab({ tabs, dark }: { tabs: ReactNode; dark: boolean }) {
   // Each level has its own lofi, uptempo for a boss; the calm screens play the arcade tracks. It stops when the tab is left.
   const calm = home || !run ? TRACKS.home : run.shop || (run.won && !run.cheered) ? TRACKS.shop : null;
   useEffect(() => {
-    if (!sound.music) stopMusic();
+    if (!musicOn) stopMusic();
     else if (calm) playTrack(calm);
     else if (run) playFightMusic(run.level, chapterIndex, isBoss(run.level));
-  }, [sound.music, calm, run?.level, chapterIndex]);
+  }, [musicOn, calm, run?.level, chapterIndex]);
   useEffect(() => () => stopMusic(), []);
 
   const finish = (ended: Run) => {

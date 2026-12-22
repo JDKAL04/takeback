@@ -527,3 +527,12 @@ kbd { font-family: 'JetBrains Mono Variable', monospace; font-size: 0.72em; padd
   .ticker span { padding-right: 0; overflow: hidden; text-overflow: ellipsis; }
 }
 @keyframes ticker { to { transform: translateX(-50%); } }
+/* Volume: each sound button opens a small panel under it with a vertical slider. */
+.volume { position: relative; display: inline-flex; }
+.volume-panel { position: absolute; top: calc(100% + 0.4rem); left: 50%; transform: translateX(-50%); z-index: 30;
+  display: grid; justify-items: center; gap: 0.5rem; padding: 0.7rem 0.6rem; border-radius: 12px;
+  background: var(--table-deep); color: var(--ink); border: 1.5px solid var(--line); box-shadow: 0 10px 30px rgb(0 0 0 / 0.3); }
+.run .volume-panel { background: var(--panel); }
+.volume-panel output { font-family: 'JetBrains Mono Variable', monospace; font-size: 0.8rem; color: var(--ink); }
+.volume-panel input[type='range'] { writing-mode: vertical-lr; direction: rtl; width: 1.5rem; height: 8rem; margin: 0; accent-color: var(--mark); cursor: pointer; }
+.volume-panel .volume-off { font-size: 0.8rem; padding: 0.2rem 0.6rem; }

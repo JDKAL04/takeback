@@ -5,24 +5,16 @@
  */
 import { useSyncExternalStore } from 'react';
 
-const SETTINGS = 'chess.sound';
-export interface SoundSettings { music: boolean; sounds: boolean }
-function read(): SoundSettings {
-  try {
-    return { music: true, sounds: true, ...JSON.parse(localStorage.getItem(SETTINGS) ?? '{}') as Partial<SoundSettings> };
-  } catch {
-    return { music: true, sounds: true };
-  }
-}
-let settings = typeof localStorage === 'undefined' ? { music: true, sounds: true } : read();
+/** Volumes from 0 (off) to 1. Every visit starts with both at half; they are not remembered between visits. */
+export interface SoundSettings { music: number; sounds: number }
+let settings: SoundSettings = { music: 0.5, sounds: 0.5 };
 const listeners = new Set<() => void>();
 export const loadSettings = () => settings;
 export function saveSettings(next: SoundSettings) {
   settings = next;
-  try {
-    localStorage.setItem(SETTINGS, JSON.stringify(next));
-  } catch { /* only a setting */ }
   if (!next.music) stopMusic();
+  else if (track && !ducking) track.volume = musicLevel();
+  if (soundBus) soundBus.gain.value = SOUND_MAX * next.sounds;
   listeners.forEach((tell) => tell());
 }
 /** The settings as React state, shared by every page that shows the mute buttons. */
@@ -33,17 +25,26 @@ export function useSoundSettings() {
   }, loadSettings);
 }
 
-/** Browsers only allow sound after the person has clicked something. Music asked for before that waits for it. */
+/**
+ * Most browsers only allow sound after the visitor clicks, taps or presses a key. Music is tried at once anyway (some
+ * browsers allow it); if the browser says no, it waits and starts on the next of those.
+ */
 let acted = false;
 let waiting: (() => void) | null = null;
 if (typeof window !== 'undefined') {
-  window.addEventListener('pointerdown', () => {
+  const go = () => {
     acted = true;
-    waiting?.();
+    const retry = waiting;
     waiting = null;
-  }, { once: true, capture: true });
+    retry?.();
+  };
+  for (const kind of ['pointerdown', 'pointerup', 'keydown', 'touchend', 'click']) window.addEventListener(kind, go, { capture: true });
 }
 
+/** At half volume these give the levels the game always had. */
+const MUSIC_MAX = 0.64;
+const SOUND_MAX = 0.7;
+const musicLevel = () => MUSIC_MAX * settings.music;
 let ctx: AudioContext | null = null;
 let soundBus: GainNode;
 /** Browsers only allow sound after the player clicks something, so this is called from clicks. */
@@ -53,7 +54,7 @@ function audio() {
     const out = ctx.createDynamicsCompressor();
     out.connect(ctx.destination);
     soundBus = ctx.createGain();
-    soundBus.gain.value = 0.35;
+    soundBus.gain.value = SOUND_MAX * settings.sounds;
     soundBus.connect(out);
     document.addEventListener('visibilitychange', () => void (document.hidden ? ctx?.suspend() : ctx?.resume()));
   }
@@ -172,16 +173,11 @@ export function playCalmPlaylist() {
   playTrack(`/music/lofi/${CALM[start]}`, (i) => `/music/lofi/${CALM[(start + i) % CALM.length]}`, 'calm');
 }
 
-const VOLUME = 0.32;
 let track: HTMLAudioElement | undefined;
 let ducking: ReturnType<typeof setTimeout> | undefined;
 /** Play one track on a loop, or, with `next`, a list one after another. `key` names a list so it isn't restarted. */
 export function playTrack(src: string, next?: (index: number) => string, key = src) {
   if (!settings.music) return;
-  if (!acted) {
-    waiting = () => playTrack(src, next, key);
-    return;
-  }
   if (playing === key && track && !track.paused) return;
   stopMusic(true);
   playing = key;
@@ -195,14 +191,21 @@ export function playTrack(src: string, next?: (index: number) => string, key = s
       if (track === audioTrack && next) start(next(++index));
     };
     void audioTrack.play().then(() => {
+      acted = true;
       if (track === audioTrack) setNowPlaying(SONGS[file.split('/').pop() ?? ''] ?? null);
-    }, () => undefined);
+    }, () => {
+      // Not allowed yet: try again on the visitor's next click, tap or key.
+      if (track !== audioTrack) return;
+      track = undefined;
+      playing = '';
+      waiting = () => playTrack(src, next, key);
+    });
     let v = 0;
     const fade = setInterval(() => {
       if (track !== audioTrack) return clearInterval(fade);
-      v = Math.min(VOLUME, v + 0.02);
+      v = Math.min(musicLevel(), v + 0.02);
       if (!ducking) audioTrack.volume = v;
-      if (v >= VOLUME) clearInterval(fade);
+      if (v >= musicLevel()) clearInterval(fade);
     }, 60);
   };
   start(src);
@@ -212,15 +215,15 @@ export function playTrack(src: string, next?: (index: number) => string, key = s
 function duck(length: number) {
   const playingTrack = track;
   if (!playingTrack) return;
-  playingTrack.volume = Math.min(playingTrack.volume, VOLUME * 0.25);
+  playingTrack.volume = Math.min(playingTrack.volume, musicLevel() * 0.25);
   if (ducking) clearTimeout(ducking);
   ducking = setTimeout(() => {
     ducking = undefined;
     let v = playingTrack.volume;
     const rise = setInterval(() => {
-      v = Math.min(VOLUME, v + 0.03);
+      v = Math.min(musicLevel(), v + 0.03);
       playingTrack.volume = v;
-      if (v >= VOLUME || track !== playingTrack) clearInterval(rise);
+      if (v >= musicLevel() || track !== playingTrack) clearInterval(rise);
     }, 50);
   }, length);
 }

@@ -16,7 +16,8 @@ const Learn = lazy(() => import('./learn/Learn.tsx').then((m) => ({ default: m.L
 const RunTab = lazy(() => import('./run/Run.tsx').then((m) => ({ default: m.RunTab })));
 const Credits = lazy(() => import('./Credits.tsx').then((m) => ({ default: m.Credits })));
 import { NowPlaying } from './NowPlaying.tsx';
-import { playCalmPlaylist, saveSettings, useSoundSettings } from './run/sound.ts';
+import { SoundControls } from './SoundControls.tsx';
+import { playCalmPlaylist, useSoundSettings } from './run/sound.ts';
 
 type Tab = 'play' | 'puzzles' | 'learn' | 'run' | 'credits';
 const HASH: Record<Tab, string> = { play: 'play', puzzles: 'puzzles', learn: 'learn', run: 'roguelite', credits: 'credits' };
@@ -219,9 +220,10 @@ export function App() {
 
   // Calm lofi in every chess mode. The roguelite chooses its own music, so it is left to it.
   const runTab = tab === 'run';
+  const musicOn = sound.music > 0;
   useEffect(() => {
-    if (!runTab && sound.music) playCalmPlaylist();
-  }, [runTab, sound.music]);
+    if (!runTab && musicOn) playCalmPlaylist();
+  }, [runTab, musicOn]);
 
   const tabs = (
     <nav className="tabs" aria-label="Sections">
@@ -233,10 +235,7 @@ export function App() {
           window.scrollTo(0, 0);
         }}>{label}</button>
       ))}
-      <span className="sound-settings">
-        <button type="button" className="mute" aria-pressed={!sound.music} onClick={() => saveSettings({ ...sound, music: !sound.music })}>{sound.music ? 'Mute music' : 'Music off'}</button>
-        <button type="button" className="mute" aria-pressed={!sound.sounds} onClick={() => saveSettings({ ...sound, sounds: !sound.sounds })}>{sound.sounds ? 'Mute sounds' : 'Sounds off'}</button>
-      </span>
+      <SoundControls />
       <button type="button" className="theme" aria-pressed={dark} onClick={() => setDark(!dark)}>{dark ? 'Dark mode: on' : 'Dark mode: off'}</button>
       <button type="button" className="source" aria-current={tab === 'credits' ? 'page' : undefined} onClick={() => { setPuzzle(null); setTab('credits'); window.scrollTo(0, 0); }}>Credits</button>
     </nav>
