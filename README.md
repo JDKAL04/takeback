@@ -44,7 +44,7 @@ Both run on the same chess engine, written from scratch for this game, as are th
 - **A clock that copies you.** If you choose, the computer thinks exactly as long as you took for your last move.
 - **A record per opponent.** Your wins, losses and take-backs against each strength and personality, from your saved games.
 - **High-contrast board** for low vision and colour blindness.
-- **Feel:** taken pieces break apart, a checkmated king topples, and each has its own sound, with the music dipping under it. Calm CC0 lofi plays in every mode, with a volume slider each for music and sounds (both start at half) and a dark mode switch in the header.
+- **Feel:** taken pieces break apart, a checkmated king topples, and each has its own sound, with the music dipping under it. Calm CC0 lofi plays in every mode, with a volume slider each for music and sounds (both start at half the full level) and a dark mode switch in the header.
 - **Puzzles tab.** 480 puzzles from the Lichess puzzle database, 40 per 200 rating points from 400 to 2800, mixed by idea (fork, pin, skewer, back-rank mate and so on). A wrong move is answered by the computer and both moves are explained. Any solution can be walked through one step at a time. Your puzzle rating goes up and down as you solve.
 - **Learn tab.** Ten common openings, each move with the reason it is played, which you can step through and then practise. Or play any moves and see which of 3,865 named openings you are in, and which known moves come next.
 

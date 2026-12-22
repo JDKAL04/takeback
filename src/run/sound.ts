@@ -41,9 +41,9 @@ if (typeof window !== 'undefined') {
   for (const kind of ['pointerdown', 'pointerup', 'keydown', 'touchend', 'click']) window.addEventListener(kind, go, { capture: true });
 }
 
-/** At half volume these give the levels the game always had. */
-const MUSIC_MAX = 0.64;
-const SOUND_MAX = 0.7;
+/** At 100% these are the levels the game always had; every visit starts at half of them. */
+const MUSIC_MAX = 0.32;
+const SOUND_MAX = 0.35;
 const musicLevel = () => MUSIC_MAX * settings.music;
 let ctx: AudioContext | null = null;
 let soundBus: GainNode;
