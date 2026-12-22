@@ -17,7 +17,7 @@ describe('personalities', () => {
     think(new Position(), { depth: 1 }, Math.random, { style: 'knights' });
     expect(evaluate(knight)).toBeGreaterThan(evaluate(bishop));
     think(new Position(), { depth: 1 });
-    expect(tilt).toEqual({ knight: 0, bishop: 0, keeper: -1 });
+    expect(tilt).toMatchObject({ knight: 0, bishop: 0, keeper: -1, push: 0, hunt: 0, walk: 0, caution: 0, greed: 0 });
   });
 
   it('the stubborn one values keeping pieces when it is behind, and only then', () => {

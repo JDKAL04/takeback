@@ -11,9 +11,10 @@ import { Piece } from './pieces.tsx';
 import { PuzzleList, PuzzleView, usePuzzles, type Puzzle } from './Puzzles.tsx';
 import { Practice, type Problem } from './Practice.tsx';
 import { Learn } from './learn/Learn.tsx';
+import { RunTab } from './run/Run.tsx';
 
-type Tab = 'play' | 'puzzles' | 'learn';
-const TABS: [Tab, string][] = [['play', 'Play'], ['puzzles', 'Puzzles'], ['learn', 'Learn']];
+type Tab = 'play' | 'puzzles' | 'learn' | 'run';
+const TABS: [Tab, string][] = [['play', 'Play'], ['puzzles', 'Puzzles'], ['learn', 'Learn'], ['run', 'Unlimited roguelike']];
 
 interface Game {
   id: string;
@@ -177,6 +178,8 @@ export function App() {
       ))}
     </nav>
   );
+
+  if (tab === 'run') return <div className="app"><RunTab tabs={tabs} /></div>;
 
   if (tab === 'learn') {
     return (

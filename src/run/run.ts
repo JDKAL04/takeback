@@ -1,0 +1,350 @@
+/**
+ * The run mode: fifty fights in six chapters, each named after a piece and ending in a boss. Pieces you lose stay lost,
+ * wins pay coins for pieces and powers, and every run earns stars for upgrades that last. After level 50 it goes on.
+ *
+ * Everything here is plain data and rules, so the same code drives the page and the difficulty simulation.
+ */
+import type { Strength, Style } from '../engine/player.ts';
+import { BISHOP, BLACK, KING, KNIGHT, PAWN, Position, QUEEN, ROOK, WHITE, square } from '../engine/position.ts';
+
+export const NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
+const LETTER = ' pnbrqk';
+
+export interface Chapter { kind: number; name: string; first: number; last: number; size: number }
+export const CHAPTERS: Chapter[] = [
+  { kind: PAWN, name: 'Pawns', first: 1, last: 10, size: 5 },
+  { kind: KNIGHT, name: 'Knights', first: 11, last: 20, size: 6 },
+  { kind: BISHOP, name: 'Bishops', first: 21, last: 30, size: 6 },
+  { kind: ROOK, name: 'Rooks', first: 31, last: 40, size: 7 },
+  { kind: QUEEN, name: 'Queens', first: 41, last: 49, size: 8 },
+  { kind: KING, name: 'The King', first: 50, last: 50, size: 8 },
+];
+export const FINAL = 50;
+
+/** Past level 50 the chapters come round again on the full board, a little harder each time. */
+export function chapterOf(level: number): Chapter {
+  if (level <= FINAL) return CHAPTERS.find((c) => level <= c.last)!;
+  const lap = Math.floor((level - FINAL - 1) / 10);
+  const base = CHAPTERS[lap % 5];
+  const first = FINAL + 1 + lap * 10;
+  return { ...base, first, last: first + 9, size: 8 };
+}
+export const isBoss = (level: number) => level <= FINAL ? CHAPTERS.some((c) => c.last === level) : (level - FINAL) % 10 === 0;
+
+export interface Boss { name: string; style: Style; powers: number; about: string; army: number[] }
+/** One boss per chapter. Each has a personality and a power for one kind of its pieces. */
+export const BOSSES: Record<number, Boss> = {
+  [PAWN]: { name: 'The Pawn Storm', style: 'storm', powers: 1 << PAWN, about: 'Its pawns can also step sideways, and it pushes them without stopping.', army: [PAWN, PAWN, PAWN, PAWN, PAWN, PAWN, KNIGHT] },
+  [KNIGHT]: { name: 'The Stable', style: 'hunter', powers: 1 << KNIGHT, about: 'Its knights can also step like a king, and they all come for yours.', army: [KNIGHT, KNIGHT, KNIGHT, PAWN, PAWN, PAWN, PAWN, PAWN] },
+  [BISHOP]: { name: 'The Long Diagonal', style: 'cautious', powers: 1 << BISHOP, about: 'Its bishops can also step one square straight. It hides its king first.', army: [BISHOP, BISHOP, BISHOP, KNIGHT, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN] },
+  [ROOK]: { name: 'The Wall', style: 'stubborn', powers: 1 << ROOK, about: 'Its rooks can also step one square diagonally, and it never trades while behind.', army: [ROOK, ROOK, BISHOP, KNIGHT, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN] },
+  [QUEEN]: { name: 'The Queen', style: 'greedy', powers: 1 << QUEEN, about: 'Its queen can also jump like a knight. It takes everything it can.', army: [QUEEN, ROOK, ROOK, BISHOP, KNIGHT, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN] },
+  [KING]: { name: 'The King', style: 'walker', powers: (1 << KING) | (1 << QUEEN) | (1 << KNIGHT), about: 'Its king, queen and knights all have powers, and the king walks out to meet you.', army: [QUEEN, ROOK, ROOK, BISHOP, BISHOP, KNIGHT, KNIGHT, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN] },
+};
+/** Ordinary fights get a personality too, so no two chapters feel the same. */
+const CHAPTER_STYLES: Record<number, Style[]> = {
+  [PAWN]: ['plain', 'storm', 'greedy'], [KNIGHT]: ['knights', 'hunter', 'plain'], [BISHOP]: ['cautious', 'plain', 'moody'],
+  [ROOK]: ['stubborn', 'plain', 'hunter'], [QUEEN]: ['greedy', 'hunter', 'storm'], [KING]: ['walker'],
+};
+
+export interface Difficulty { name: string; hearts: number; from: number; to: number; about: string }
+/** `from` and `to` are the computer's skill at level 1 and level 50, on the 0 to 10 scale of strengthAt. */
+export const DIFFICULTIES: Difficulty[] = [
+  { name: 'Easiest', hearts: 5, from: 0, to: 2.9, about: 'For new players. Five hearts, and the computer stays gentle.' },
+  { name: 'Easy', hearts: 4, from: 0.6, to: 4.5, about: 'Four hearts. Ends a little stronger than casual players.' },
+  { name: 'Normal', hearts: 3, from: 1.5, to: 6.5, about: 'Three hearts. The last bosses play like club players.' },
+  { name: 'Hard', hearts: 2, from: 2.5, to: 8.5, about: 'Two hearts. The end of the run is properly strong.' },
+  { name: 'Hardest', hearts: 1, from: 4, to: 10, about: 'One heart. One loss ends the run.' },
+];
+
+/** How strong the computer plays at a skill from 0 to 10. 2 is about the Beginner level, 4 Casual, 7 Club. */
+export function strengthAt(skill: number): Strength {
+  const points: [number, number, number][] = [[0, 1, 320], [2, 1, 160], [4, 2, 90], [6, 3, 50], [7, 4, 35], [8.5, 5, 15], [10, 6, 0]];
+  const s = Math.max(0, Math.min(10, skill));
+  const i = Math.max(0, points.findIndex(([at]) => at >= s) - 1);
+  const [a, depthA, slackA] = points[i];
+  const [b, depthB, slackB] = points[Math.min(i + 1, points.length - 1)];
+  const t = b === a ? 0 : (s - a) / (b - a);
+  return { depth: Math.round(depthA + (depthB - depthA) * t), slack: Math.round(slackA + (slackB - slackA) * t) };
+}
+
+export function skillFor(level: number, difficulty: number) {
+  const { from, to } = DIFFICULTIES[difficulty];
+  const base = level <= FINAL ? from + ((to - from) * (level - 1)) / (FINAL - 1) : to + (level - FINAL) / 15;
+  return base + (isBoss(level) ? 0.3 + difficulty * 0.25 : 0); // bosses step up more on the harder settings
+}
+
+// --- Lasting upgrades ---------------------------------------------------------------------------------------------
+
+export interface Upgrade { id: string; name: string; about: string; costs: number[] }
+export const UPGRADES: Upgrade[] = [
+  { id: 'pawn', name: 'Spare pawn', about: 'Start every run with one more pawn.', costs: [3, 6, 10] },
+  { id: 'coins', name: 'Purse', about: 'Start every run with 4 more coins.', costs: [3, 6, 9] },
+  { id: 'heart', name: 'Second wind', about: 'One more heart in every run.', costs: [8, 16] },
+  { id: 'piece', name: 'Better start', about: 'Your starting knight becomes a bishop, then a rook.', costs: [8, 18] },
+  { id: 'discount', name: 'Haggler', about: 'Everything in the shop costs a coin less.', costs: [6, 14] },
+  { id: 'sidestep', name: 'Light feet', about: 'Your pawns can always step sideways.', costs: [12] },
+];
+
+export interface Meta {
+  stars: number;
+  upgrades: Record<string, number>;
+  best: number;
+  runs: number;
+  wins: number;
+  updated: string;
+}
+export const newMeta = (): Meta => ({ stars: 0, upgrades: {}, best: 0, runs: 0, wins: 0, updated: new Date(0).toISOString() });
+export const owned = (meta: Meta, id: string) => meta.upgrades[id] ?? 0;
+
+export function buyUpgrade(meta: Meta, id: string): Meta | null {
+  const upgrade = UPGRADES.find((u) => u.id === id);
+  const have = owned(meta, id);
+  if (!upgrade || have >= upgrade.costs.length || meta.stars < upgrade.costs[have]) return null;
+  return { ...meta, stars: meta.stars - upgrade.costs[have], upgrades: { ...meta.upgrades, [id]: have + 1 }, updated: new Date().toISOString() };
+}
+
+/** Stars for a finished run: one for every three levels cleared, two per boss, ten more for beating the King. */
+export function starsFor(run: Run) {
+  const cleared = run.level - 1 + (run.won ? 1 : 0);
+  return Math.floor(cleared / 3) + run.bosses * 2 + (run.won ? 10 : 0);
+}
+
+// --- A run --------------------------------------------------------------------------------------------------------
+
+export interface Item { kind: 'piece' | 'power' | 'heart'; piece?: number; price: number }
+
+export interface Run {
+  difficulty: number;
+  level: number;
+  hearts: number;
+  coins: number;
+  /** Your pieces apart from the king. */
+  army: number[];
+  /** Kinds of your pieces that have their power (bit 1 << kind). */
+  powers: number;
+  bosses: number;
+  /** What the shop offers now, or null between a fight and the next visit. */
+  shop: Item[] | null;
+  rerolls: number;
+  seed: number;
+  over: boolean;
+  won: boolean;
+  /** The win over the King has been celebrated, and the run goes on. */
+  cheered?: boolean;
+}
+
+export function newRun(difficulty: number, meta: Meta, seed = Date.now() % 2147483647): Run {
+  const better = owned(meta, 'piece');
+  return {
+    difficulty, level: 1, seed, rerolls: 0, shop: null, over: false, won: false, bosses: 0,
+    hearts: DIFFICULTIES[difficulty].hearts + owned(meta, 'heart'),
+    coins: 4 * owned(meta, 'coins'),
+    army: [PAWN, PAWN, better === 2 ? ROOK : better === 1 ? BISHOP : KNIGHT, ...Array(owned(meta, 'pawn')).fill(PAWN)],
+    powers: owned(meta, 'sidestep') ? 1 << PAWN : 0,
+  };
+}
+
+/** A small, repeatable random number source, so a run's shops and armies come out the same after a reload. */
+export function randomFrom(seed: number) {
+  let state = seed | 0;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Room for pieces on the two home rows, apart from the king. */
+export const room = (size: number) => size * 2 - 1;
+
+export interface Fight {
+  level: number;
+  size: number;
+  boss: Boss | null;
+  style: Style;
+  enemyPowers: number;
+  strength: Strength;
+  enemy: number[];
+  /** The starting position. You are white and move first. */
+  fen: string;
+}
+
+/** The computer's army for an ordinary fight: more of the chapter's piece as the chapter goes on, and pawns. */
+function enemyArmy(level: number, chapter: Chapter, random: () => number): number[] {
+  const step = level - chapter.first; // 0 to 8
+  const lap = level > FINAL ? Math.floor((level - FINAL - 1) / 10) + 1 : 0;
+  const main = chapter.kind === PAWN ? 0 : 1 + Math.floor(step / 4) + lap;
+  const pawns = Math.min(room(chapter.size) - main, 2 + Math.floor(step / 2) + (chapter.kind === PAWN ? Math.floor(step / 3) : 1) + lap);
+  const army = [...Array(main).fill(chapter.kind === KING ? QUEEN : chapter.kind), ...Array(Math.max(0, pawns)).fill(PAWN)];
+  // Later chapters bring the earlier pieces along.
+  const earlier = CHAPTERS.slice(1, CHAPTERS.indexOf(CHAPTERS.find((c) => c.kind === chapter.kind)!)).map((c) => c.kind);
+  for (const kind of earlier) if (random() < 0.5 + step / 20 && army.length < room(chapter.size)) army.unshift(kind);
+  return army.slice(0, room(chapter.size));
+}
+
+export function fightFor(run: Run): Fight {
+  const chapter = chapterOf(run.level);
+  const random = randomFrom(run.seed * 31 + run.level);
+  const boss = isBoss(run.level) ? BOSSES[chapter.kind] : null;
+  const enemy = boss ? boss.army.slice(0, room(chapter.size)) : enemyArmy(run.level, chapter, random);
+  const styles = CHAPTER_STYLES[chapter.kind];
+  const style = boss ? boss.style : styles[Math.floor(random() * styles.length)];
+  return {
+    level: run.level, size: chapter.size, boss, style, enemy,
+    enemyPowers: boss ? boss.powers : 0,
+    strength: strengthAt(skillFor(run.level, run.difficulty)),
+    fen: setUp(chapter.size, run.army, enemy, run.powers, boss ? boss.powers : 0),
+  };
+}
+
+/** Lay out both armies on their home rows: pieces behind, pawns in front, kings in the middle where it is safe. */
+export function setUp(size: number, mine: number[], theirs: number[], myPowers = 0, theirPowers = 0): string {
+  const rows: string[][] = Array.from({ length: size }, () => Array(size).fill(''));
+  const middle = Math.floor(size / 2);
+  const byCentre = Array.from({ length: size }, (_, i) => i).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
+  const fill = (army: number[], back: number, front: number, black: boolean) => {
+    const put = (rank: number, file: number, kind: number) => { rows[rank][file] = black ? LETTER[kind] : LETTER[kind].toUpperCase(); };
+    put(back, middle, KING);
+    const backFree = byCentre.filter((f) => f !== middle);
+    const frontFree = [...byCentre];
+    for (const kind of army.filter((k) => k !== PAWN).sort((a, b) => b - a)) {
+      if (backFree.length) put(back, backFree.shift()!, kind);
+      else if (frontFree.length) put(front, frontFree.shift()!, kind);
+    }
+    for (const kind of army.filter((k) => k === PAWN)) {
+      if (frontFree.length) put(front, frontFree.shift()!, kind);
+      else if (backFree.length) put(back, backFree.shift()!, kind);
+    }
+  };
+  fill(mine, 0, 1, false);
+  fill(theirs, size - 1, size - 2, true);
+  const toFen = () => rows.slice().reverse().map((row) => row.reduce((text, cell) => {
+    if (cell) return text + cell;
+    const last = text.at(-1);
+    return last && /\d/.test(last) ? text.slice(0, -1) + (Number(last) + 1) : `${text}1`;
+  }, '')).join('/') + ' w - - 0 1';
+  const blackInCheck = () => {
+    const position = new Position(toFen());
+    position.powers[WHITE] = myPowers;
+    position.powers[BLACK] = theirPowers;
+    return position.inCheck(BLACK);
+  };
+  // White moves first, so black must not start in check. If it would, its king swaps places along the back row.
+  const top = rows[size - 1];
+  for (const file of byCentre) {
+    if (!blackInCheck()) break;
+    const at = top.indexOf('k');
+    [top[at], top[file]] = [top[file], top[at]];
+    if (blackInCheck()) [top[at], top[file]] = [top[file], top[at]];
+  }
+  return toFen();
+}
+
+/** A position for a fight, with both sides' powers set. */
+export function positionFor(fight: Fight, myPowers: number) {
+  const position = new Position(fight.fen);
+  position.powers[WHITE] = myPowers;
+  position.powers[BLACK] = fight.enemyPowers;
+  return position;
+}
+
+/** Your pieces still on the board at the end, apart from the king. Pawns that became queens come back as queens. */
+export function survivors(position: Position): number[] {
+  const left: number[] = [];
+  for (let file = 0; file < position.size; file++) {
+    for (let rank = 0; rank < position.size; rank++) {
+      const piece = position.board[square(file, rank)];
+      if (piece && piece >> 3 === WHITE && (piece & 7) !== KING) left.push(piece & 7);
+    }
+  }
+  return left.sort((a, b) => b - a);
+}
+
+export type Outcome = 'won' | 'drawn' | 'lost';
+
+/**
+ * Whether a fight is over. Besides checkmate, a side whose king is left alone loses, so that a weak player who has
+ * taken everything does not have to find a mate with too few pieces on a small board.
+ */
+export function fightOver(position: Position): { outcome: Outcome; by: string } | null {
+  const end = position.result();
+  if (end) return { outcome: end.winner === WHITE ? 'won' : end.winner === null ? 'drawn' : 'lost', by: end.by };
+  const count = [0, 0];
+  for (let sq = 0; sq < 128; sq = (sq + 9) & ~8) {
+    const piece = position.board[sq];
+    if (piece && piece < 16 && (piece & 7) !== KING) count[piece >> 3]++;
+  }
+  if (!count[BLACK] && count[WHITE]) return { outcome: 'won', by: 'taking every piece but the king' };
+  if (!count[WHITE] && count[BLACK]) return { outcome: 'lost', by: 'losing every piece but the king' };
+  return null;
+}
+
+/** What a fight pays: more later in the run, more for a boss. */
+export const reward = (level: number) => 3 + Math.floor(level / 5) + (isBoss(level) ? 6 : 0);
+
+/** Move on after a fight. Only checkmate wins: a loss or a draw costs a heart, and the fight is played again with the army from before it. */
+export function afterFight(run: Run, outcome: Outcome, left: number[], meta: Meta): Run {
+  if (outcome !== 'won') {
+    const hearts = run.hearts - 1;
+    return { ...run, hearts, over: hearts <= 0 };
+  }
+  const boss = isBoss(run.level);
+  const next: Run = {
+    ...run, army: left, level: run.level + 1, bosses: run.bosses + (boss ? 1 : 0),
+    coins: run.coins + reward(run.level), rerolls: 0, won: run.won || run.level === FINAL,
+  };
+  return { ...next, shop: stock(next, meta) };
+}
+
+const PIECE_PRICE = [0, 2, 5, 5, 8, 13, 0];
+const POWER_PRICE = [0, 6, 9, 9, 10, 14, 8];
+
+/** Four things to buy, picked for this point in the run. Pieces you have no room for are not offered. */
+export function stock(run: Run, meta: Meta): Item[] {
+  const random = randomFrom(run.seed * 7 + run.level * 101 + run.rerolls * 13);
+  const off = owned(meta, 'discount');
+  const chapter = chapterOf(run.level);
+  const kinds = [PAWN, PAWN, KNIGHT, BISHOP, ...(chapter.kind >= ROOK ? [ROOK] : []), ...(chapter.kind >= QUEEN ? [QUEEN] : [])];
+  const items: Item[] = [];
+  const hasRoom = run.army.length < room(chapter.size);
+  for (let i = 0; i < 40 && items.length < 4; i++) {
+    const roll = random();
+    let item: Item;
+    if (roll < 0.55 && hasRoom) {
+      const piece = kinds[Math.floor(random() * kinds.length)];
+      item = { kind: 'piece', piece, price: PIECE_PRICE[piece] };
+    } else if (roll < 0.9) {
+      const piece = 1 + Math.floor(random() * 6);
+      if (run.powers & (1 << piece)) continue;
+      item = { kind: 'power', piece, price: POWER_PRICE[piece] };
+    } else item = { kind: 'heart', price: 7 };
+    if (items.some((it) => it.kind === item.kind && it.piece === item.piece)) continue;
+    items.push({ ...item, price: Math.max(1, item.price - off) });
+  }
+  return items;
+}
+
+export function buy(run: Run, index: number): Run | null {
+  const item = run.shop?.[index];
+  if (!item || run.coins < item.price) return null;
+  const shop = run.shop!.filter((_, i) => i !== index);
+  const coins = run.coins - item.price;
+  if (item.kind === 'heart') return { ...run, coins, shop, hearts: run.hearts + 1 };
+  if (item.kind === 'power') return { ...run, coins, shop, powers: run.powers | (1 << item.piece!) };
+  if (run.army.length >= room(chapterOf(run.level).size)) return null;
+  return { ...run, coins, shop, army: [...run.army, item.piece!].sort((a, b) => b - a) };
+}
+
+export const rerollPrice = (run: Run) => 1 + run.rerolls;
+export function reroll(run: Run, meta: Meta): Run | null {
+  if (run.coins < rerollPrice(run)) return null;
+  const next = { ...run, coins: run.coins - rerollPrice(run), rerolls: run.rerolls + 1 };
+  return { ...next, shop: stock(next, meta) };
+}
+
+export const POWER_TEXT = [
+  '', 'Pawns can also step sideways.', 'Knights can also step like a king.', 'Bishops can also step one square straight.',
+  'Rooks can also step one square diagonally.', 'Queens can also jump like a knight.', 'Your king can also jump like a knight.',
+];

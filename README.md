@@ -61,6 +61,11 @@ The game shows the rounded result next to each level: Beginner about 900, Casual
 - **Puzzles tab.** 480 puzzles from the Lichess puzzle database, 40 per 200 rating points from 400 to 2800, mixed by idea (fork, pin, skewer, back-rank mate and so on). A wrong move is answered by the computer and both moves are explained. Any solution can be walked through one step at a time. Your puzzle rating goes up and down as you solve.
 - **Learn tab.** Ten common openings, each move with the reason it is played, which you can step through and then practise. Or play any moves and see which of 3,865 named openings you are in, and which known moves come next.
 
+- **Unlimited roguelike tab.** A run of fifty fights in six chapters: pawns, knights, bishops, rooks, queens, and the King. Each chapter ends in a boss with its own personality and a power for one kind of its pieces, and the board grows from 5 by 5 to 8 by 8. Pieces you lose stay lost. Wins pay coins for pieces, powers (a knight that also steps like a king, a queen that also jumps like a knight) and hearts. Every run earns stars for upgrades that last. After the King, it keeps going.
+  - Five difficulties. Each sets the hearts and how strong the computer gets from level 1 to 50. On Easiest, a computer stand-in for a below-average player (the Beginner level, about 900 on Lichess) won 4 of 40 simulated runs. To repeat it, see `bench/run-sim.ts`.
+  - Small boards and powers are checked against a second, simple version of the rules written only for the tests.
+  - With an account, stars and upgrades are kept in the account too.
+
 ### Data
 
 Both are from Lichess and free to use (CC0): the [puzzle database](https://database.lichess.org/#puzzles) and the [opening names](https://github.com/lichess-org/chess-openings). `tools/pick-puzzles.py` picks the practice puzzles from the full puzzle file. The lesson texts and the move explanations were written for this game.
@@ -81,6 +86,7 @@ It runs in a Web Worker, so the board never freezes.
 | `src/engine/puzzles.ts` | Finding puzzles in a finished game |
 | `src/engine/explain.ts` | What a move does, in a sentence |
 | `src/learn/` | Opening lessons and the opening list |
+| `src/run/` | The roguelike: levels, bosses, shop, upgrades, and its screens |
 | `src/saves.ts`, `src/cloud.ts` | Saved games, in the browser and in an account |
 
 ## Accounts (optional)

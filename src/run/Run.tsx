@@ -1,0 +1,437 @@
+/** The run mode's screens: the start, the route, the fight, the shop, and the end of a run. */
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Board } from '../Board.tsx';
+import { hasAccounts, pullProgress, pushProgress, watchAccount } from '../cloud.ts';
+import { askRunMove } from '../computer.ts';
+import { STYLES } from '../engine/player.ts';
+import { KING, WHITE, type Move } from '../engine/position.ts';
+import { Piece } from '../pieces.tsx';
+import {
+  CHAPTERS, DIFFICULTIES, FINAL, NAMES, POWER_TEXT, UPGRADES, afterFight, buy, buyUpgrade, chapterOf, fightFor, fightOver,
+  isBoss, newMeta, newRun, owned, positionFor, reroll, rerollPrice, reward, room, starsFor, survivors, type Meta, type Run,
+} from './run.ts';
+
+const RUN = 'chess.run';
+const META = 'chess.meta';
+const NONE: Move[] = [];
+
+interface Saved { run: Run; moves: Move[] }
+function load<T>(key: string): T | null {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? 'null') as T | null;
+  } catch {
+    return null;
+  }
+}
+function store(key: string, value: unknown) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
+  } catch { /* the run still works until the page closes */ }
+}
+
+/** The colours of each chapter. The run starts on the board's light square and ends in the dark of the table. */
+const THEMES = [
+  { ground: '#f2c597', ink: '#16353a', soft: '#5b4a3e', accent: '#a83a25', onAccent: '#fff4e8', panel: '#f7d6b3' },
+  { ground: '#e49a6a', ink: '#14262a', soft: '#4d3123', accent: '#0f3a40', onAccent: '#fff4e8', panel: '#eab089' },
+  { ground: '#c4513a', ink: '#fff2e3', soft: '#fbd9c4', accent: '#ffe27a', onAccent: '#3a1c10', panel: '#b5452f' },
+  { ground: '#7d2f25', ink: '#fbeee0', soft: '#ecc5b4', accent: '#f0bf8e', onAccent: '#3a1c10', panel: '#6c271e' },
+  { ground: '#3a1c24', ink: '#fbeee0', soft: '#d8bcc0', accent: '#ffe27a', onAccent: '#3a1c24', panel: '#4a2530' },
+  { ground: '#0a2429', ink: '#fbeee0', soft: '#a9c2c1', accent: '#f07050', onAccent: '#1a0d08', panel: '#103238' },
+];
+function themeFor(level: number): CSSProperties {
+  const index = Math.min(CHAPTERS.indexOf(CHAPTERS.find((c) => c.kind === chapterOf(level).kind)!), THEMES.length - 1);
+  const here = THEMES[index];
+  const next = THEMES[Math.min(index + 1, THEMES.length - 1)];
+  // Within a chapter the colours lean a little further towards the next one with each fight.
+  const chapter = chapterOf(level);
+  const lean = level > FINAL ? 30 : Math.round(((level - chapter.first) / Math.max(1, chapter.last - chapter.first + 1)) * 35);
+  const mix = (a: string, b: string) => `color-mix(in oklab, ${a}, ${b} ${lean}%)`;
+  return { '--ground': mix(here.ground, next.ground), '--ink': here.ink, '--soft': here.soft, '--accent': here.accent, '--on-accent': here.onAccent, '--panel': mix(here.panel, next.panel) } as CSSProperties;
+}
+
+const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** A number that counts to its new value instead of jumping. */
+function Count({ value }: { value: number }) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    if (reduced()) {
+      setShown(value);
+      return;
+    }
+    const start = performance.now();
+    const begin = from.current;
+    let frame = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / 600);
+      const eased = 1 - (1 - t) ** 3;
+      setShown(Math.round(begin + (value - begin) * eased));
+      if (t < 1) frame = requestAnimationFrame(tick);
+      else from.current = value;
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return <span className="count">{shown}</span>;
+}
+
+function Army({ kinds, black, label }: { kinds: number[]; black?: boolean; label: string }) {
+  return (
+    <p className="army" aria-label={`${label}: ${kinds.length ? kinds.map((k) => NAMES[k]).join(', ') : 'only the king'}`}>
+      <span><Piece piece={KING + (black ? 8 : 0)} /></span>
+      {kinds.map((k, i) => <span key={i} style={{ '--i': i } as CSSProperties}><Piece piece={k + (black ? 8 : 0)} /></span>)}
+    </p>
+  );
+}
+
+function Readouts({ run }: { run: Run }) {
+  return (
+    <dl className="readouts">
+      <div><dt>Level</dt><dd><Count value={run.level} />{run.level <= FINAL && <small>/{FINAL}</small>}</dd></div>
+      <div className={run.hearts === 1 ? 'low' : ''}><dt>Hearts</dt><dd key={run.hearts} className="heart"><Count value={run.hearts} /></dd></div>
+      <div><dt>Coins</dt><dd><Count value={run.coins} /></dd></div>
+    </dl>
+  );
+}
+
+/**
+ * Each chapter's route is drawn in its piece's own move: pawns straight on, knights in L-shapes, bishops on the
+ * diagonal, rooks in long straight runs, queens in all of those, and the king one step.
+ */
+const SHAPES: Record<number, [number, number][]> = {
+  1: [[1, 0]],
+  2: [[2, 1], [2, -1]],
+  3: [[1, 1], [1, -1]],
+  4: [[2, 0], [0, 1], [2, 0], [0, -1]],
+  5: [[1, 1], [2, 0], [1, -1]],
+  6: [[1, 0]],
+};
+function routePoints(level: number) {
+  const chapter = chapterOf(level);
+  const steps = chapter.last - chapter.first + 1;
+  const shape = SHAPES[chapter.kind];
+  const points: [number, number][] = [[0, 0]];
+  for (let i = 1; i < Math.max(steps, 2); i++) {
+    const [dx, dy] = shape[(i - 1) % shape.length];
+    const [x, y] = points[i - 1];
+    points.push([x + dx, y - dy]);
+  }
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  const [minX, maxX, minY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys)];
+  const scale = Math.min(900 / Math.max(1, maxX - minX), 140);
+  // Keep the drawing's own proportions: the top margin leaves room for the king riding above the line.
+  return points.slice(0, steps).map(([x, y]) => [50 + (x - minX) * scale + (900 - (maxX - minX) * scale) / 2, 70 + (y - minY) * scale] as [number, number]);
+}
+
+/** The chapter's route. The leg to the current fight draws itself when you arrive, with your king riding it. */
+function Route({ level }: { level: number }) {
+  const chapter = chapterOf(level);
+  const points = useMemo(() => routePoints(level), [level]);
+  const here = level - chapter.first;
+  const leg = useRef<SVGPathElement>(null);
+  const rider = useRef<SVGGElement>(null);
+  useEffect(() => {
+    const path = leg.current;
+    const marker = rider.current;
+    if (!path || !marker) return;
+    const place = (k: number) => {
+      path.style.strokeDashoffset = String(1 - k);
+      const point = path.getPointAtLength(path.getTotalLength() * k);
+      marker.setAttribute('transform', `translate(${point.x} ${point.y})`);
+    };
+    if (reduced() || here === 0) {
+      place(1);
+      return;
+    }
+    const start = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start - 250) / 900);
+      place(1 - (1 - Math.max(0, t)) ** 3);
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [here, level]);
+  const line = (from: number, to: number) => points.slice(from, to + 1).map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
+  return (
+    <svg className="route" viewBox={`0 0 1000 ${Math.max(...points.map((p) => p[1])) + 40}`} role="img" aria-label={`${chapter.name}: fight ${here + 1} of ${points.length}.`}>
+      <path className="ghost" d={line(0, points.length - 1)} />
+      {here > 0 && <path className="done" d={line(0, here - 1)} />}
+      {here > 0 && <path className="leg" ref={leg} pathLength={1} d={line(here - 1, here)} />}
+      {points.map(([x, y], i) => {
+        const boss = isBoss(chapter.first + i);
+        return (
+          <g key={i} className={`stop${i < here ? ' cleared' : ''}${i === here ? ' current' : ''}${boss ? ' boss' : ''}`} transform={`translate(${x} ${y})`}>
+            <circle r={boss ? 17 : 9} />
+            {boss && <text y="5">{NAMES[chapter.kind][0].toUpperCase()}</text>}
+          </g>
+        );
+      })}
+      <g ref={rider} className="rider" transform={`translate(${points[here][0]} ${points[here][1]})`}>
+        <circle r="22" className="halo" />
+        <svg x="-21" y="-62" width="42" height="42" overflow="visible"><Piece piece={KING} /></svg>
+      </g>
+    </svg>
+  );
+}
+
+export function RunTab({ tabs }: { tabs: ReactNode }) {
+  const [meta, setMeta] = useState<Meta>(() => ({ ...newMeta(), ...load<Meta>(META) }));
+  const [saved, setSaved] = useState<Saved | null>(() => load<Saved>(RUN));
+  const [difficulty, setDifficulty] = useState(() => saved?.run.difficulty ?? 0);
+  const [email, setEmail] = useState<string | null>(null);
+  const [summary, setSummary] = useState<{ stars: number; run: Run } | null>(null);
+  const [fighting, setFighting] = useState(() => (saved?.moves.length ?? 0) > 0);
+
+  useEffect(() => store(META, meta), [meta]);
+  useEffect(() => store(RUN, saved), [saved]);
+
+  // With an account, stars and upgrades follow the player: the newer copy wins.
+  useEffect(() => {
+    if (!hasAccounts) return;
+    let stop: (() => void) | undefined;
+    void watchAccount(setEmail).then((unwatch) => { stop = unwatch; });
+    return () => stop?.();
+  }, []);
+  useEffect(() => {
+    if (!email) return;
+    void pullProgress<Meta>().then((theirs) => {
+      if (theirs && Date.parse(theirs.updated) > Date.parse(meta.updated)) setMeta({ ...newMeta(), ...theirs });
+    }).catch(() => undefined);
+    // Only when the account changes, not on every upgrade.
+  }, [email]);
+  useEffect(() => {
+    if (email && Date.parse(meta.updated) > 0) void pushProgress(meta).catch(() => undefined);
+  }, [email, meta]);
+
+  const run = saved?.run ?? null;
+  const style = themeFor(run?.level ?? 1);
+
+  const finish = (ended: Run) => {
+    const stars = starsFor(ended);
+    setMeta((m) => ({
+      ...m, stars: m.stars + stars, runs: m.runs + 1, wins: m.wins + (ended.won ? 1 : 0),
+      best: Math.max(m.best, ended.level - 1), updated: new Date().toISOString(),
+    }));
+    setSummary({ stars, run: ended });
+    setSaved(null);
+    setFighting(false);
+  };
+
+  let screen: ReactNode;
+  if (summary) screen = <End summary={summary} onClose={() => setSummary(null)} />;
+  else if (!run) {
+    screen = <Start meta={meta} difficulty={difficulty} onDifficulty={setDifficulty}
+      onUpgrade={(id) => { const next = buyUpgrade(meta, id); if (next) setMeta(next); }}
+      onStart={() => setSaved({ run: newRun(difficulty, meta), moves: [] })} />;
+  } else if (run.won && !run.cheered) {
+    screen = <Victory run={run} onEnd={() => finish(run)} onContinue={() => setSaved({ run: { ...run, cheered: true }, moves: [] })} />;
+  } else if (run.shop) {
+    screen = <Shop run={run} meta={meta} onRun={(next) => setSaved({ run: next, moves: [] })}
+      onLeave={() => setSaved({ run: { ...run, shop: null }, moves: [] })} />;
+  } else if (!fighting) {
+    screen = <Before run={run} onFight={() => setFighting(true)} onQuit={() => finish({ ...run, over: true })} />;
+  } else {
+    screen = <FightView key={`${run.level}-${run.hearts}`} run={run} moves={saved!.moves} tabs={tabs}
+      onMoves={(moves) => setSaved({ run, moves })}
+      onDone={(next) => {
+        setFighting(false);
+        if (next.over) finish(next);
+        else setSaved({ run: next, moves: [] });
+      }} meta={meta} />;
+  }
+
+  if (fighting && run && !summary) return <div className="run" style={style}>{screen}</div>;
+  return (
+    <div className="run" style={style}>
+      <main className="run-stage">
+        <header className="run-head">{tabs}</header>
+        {screen}
+      </main>
+    </div>
+  );
+}
+
+function Start({ meta, difficulty, onDifficulty, onUpgrade, onStart }: {
+  meta: Meta; difficulty: number; onDifficulty: (d: number) => void; onUpgrade: (id: string) => void; onStart: () => void;
+}) {
+  return (
+    <section className="run-start">
+      <div className="run-title">
+        <h1>Unlimited <em>roguelike</em></h1>
+        <p>Fifty fights, from a five-square board of pawns to the King himself on the full board. The pieces you lose stay lost. After the King, it keeps going.</p>
+      </div>
+      <fieldset className="difficulty">
+        <legend>How hard</legend>
+        {DIFFICULTIES.map((d, i) => (
+          <label key={d.name} className={i === difficulty ? 'chosen' : ''}>
+            <input type="radio" name="difficulty" checked={i === difficulty} onChange={() => onDifficulty(i)} />
+            <b>{d.name}</b><span>{d.about}</span>
+          </label>
+        ))}
+      </fieldset>
+      <button type="button" className="go" onClick={onStart}>Start a run</button>
+      <section className="upgrades">
+        <h2>Lasting upgrades <span className="stars"><Count value={meta.stars} /> stars</span></h2>
+        <p className="soft">Every run earns stars, even a short one. Upgrades last for every run after.</p>
+        <ul>
+          {UPGRADES.map((u) => {
+            const have = owned(meta, u.id);
+            const done = have >= u.costs.length;
+            return (
+              <li key={u.id} className={have ? 'owned' : ''}>
+                <b>{u.name}{u.costs.length > 1 && <small> {have}/{u.costs.length}</small>}</b>
+                <span>{u.about}</span>
+                <button type="button" disabled={done || meta.stars < u.costs[have]} onClick={() => onUpgrade(u.id)}>{done ? 'Owned' : `${u.costs[have]} stars`}</button>
+              </li>
+            );
+          })}
+        </ul>
+        {meta.runs > 0 && <p className="soft">Most levels cleared in one run: {meta.best}. Runs: {meta.runs}. Won: {meta.wins}.</p>}
+      </section>
+    </section>
+  );
+}
+
+function Before({ run, onFight, onQuit }: { run: Run; onFight: () => void; onQuit: () => void }) {
+  const fight = useMemo(() => fightFor(run), [run]);
+  const chapter = chapterOf(run.level);
+  return (
+    <section className="run-before">
+      <Readouts run={run} />
+      <p className="chapter">{chapter.name}{run.level > FINAL ? ', again' : ''}. {chapter.size} by {chapter.size} board.</p>
+      <Route level={run.level} />
+      {fight.boss ? (
+        <div className="boss-card" key={run.level}>
+          <p className="eyebrow">Boss</p>
+          <h2>{fight.boss.name}</h2>
+          <p>{fight.boss.about}</p>
+        </div>
+      ) : (
+        <p className="foe">Level {run.level}: the computer is <b>{STYLES[fight.style].name.toLowerCase()}</b>. {STYLES[fight.style].about}</p>
+      )}
+      <div className="sides">
+        <Army kinds={run.army} label="Your army" />
+        <span className="versus-mark">against</span>
+        <Army kinds={fight.enemy} black label="The computer's army" />
+      </div>
+      {run.powers > 0 && <p className="soft">Your powers: {[1, 2, 3, 4, 5, 6].filter((k) => run.powers & (1 << k)).map((k) => POWER_TEXT[k]).join(' ')}</p>}
+      <div className="row">
+        <button type="button" className="go" onClick={onFight}>{fight.boss ? 'Face the boss' : 'Fight'}</button>
+        <button type="button" className="quiet" onClick={onQuit}>End this run</button>
+      </div>
+      <p className="soft">Checkmate wins, and so does taking every piece but the king. A loss or a draw costs a heart, and you play the fight again. A win pays {reward(run.level)} coins.</p>
+    </section>
+  );
+}
+
+function FightView({ run, moves, tabs, meta, onMoves, onDone }: {
+  run: Run; moves: Move[]; tabs: ReactNode; meta: Meta; onMoves: (moves: Move[]) => void; onDone: (next: Run) => void;
+}) {
+  const fight = useMemo(() => fightFor(run), [run]);
+  const position = useMemo(() => {
+    const p = positionFor(fight, run.powers);
+    for (const move of moves) p.make(move);
+    return p;
+  }, [fight, run.powers, moves]);
+  const over = useMemo(() => fightOver(position), [position]);
+  const [entering, setEntering] = useState(moves.length === 0);
+  useEffect(() => {
+    const timer = setTimeout(() => setEntering(false), 1400);
+    return () => clearTimeout(timer);
+  }, []);
+  const myTurn = !over && position.turn === WHITE;
+  const report = useRef(onMoves); // the parent makes a new function each time; the computer's question must not restart
+  report.current = onMoves;
+  const legal = useMemo(() => (myTurn ? position.moves() : NONE), [position, myTurn]);
+
+  useEffect(() => {
+    if (over || position.turn === WHITE) return;
+    return askRunMove({ fen: fight.fen, powers: [run.powers, fight.enemyPowers], moves, strength: fight.strength, options: { style: fight.style } },
+      (move) => report.current([...moves, move]));
+  }, [over, position, fight, run.powers, moves]);
+
+  const left = over ? survivors(position) : [];
+  const lostPieces = run.army.length - (over ? left.length : run.army.length);
+  const next = over ? afterFight(run, over.outcome, left, meta) : null;
+  return (
+    <main className={entering ? 'entering' : ''}>
+      <Board position={position} view={WHITE} lastMove={moves[moves.length - 1]} moves={legal} onMove={(m) => onMoves([...moves, m])} />
+      <section className="side run-side" aria-label="Fight">
+        {tabs}
+        <Readouts run={run} />
+        <h1 aria-live="polite">{over ? (over.outcome === 'won' ? 'Won.' : over.outcome === 'drawn' ? 'A draw.' : 'Lost.') : myTurn ? (position.inCheck() ? 'You are in check.' : 'Your move.') : 'Thinking'}</h1>
+        <p className="versus">
+          {fight.boss ? <><b>{fight.boss.name}.</b> {fight.boss.about}</> : <>Level {run.level}. The computer is {STYLES[fight.style].name.toLowerCase()}.</>}
+        </p>
+        {over && next && (
+          <div className={`result ${over.outcome}`} role="status">
+            {over.outcome === 'won'
+              ? <p>By {over.by}. +{reward(run.level)} coins. {lostPieces > 0 ? `You lost ${lostPieces === 1 ? 'a piece' : `${lostPieces} pieces`} for good.` : 'You kept every piece.'}</p>
+              : <p>By {over.by}. That costs a heart. {next.over ? 'There are none left, so the run ends here.' : 'Your army is back as it was, and you play this fight again.'}</p>}
+            <button type="button" className="go" onClick={() => onDone(next)}>{next.over ? 'See the end of the run' : over.outcome === 'won' ? 'To the shop' : 'Try again'}</button>
+          </div>
+        )}
+        {!over && <button type="button" className="quiet" onClick={() => onDone(afterFight(run, 'lost', [], meta))}>Give up this fight (costs a heart)</button>}
+        <div className="sides small">
+          <Army kinds={run.army} label="Your army" />
+          <Army kinds={fight.enemy} black label="The computer's army" />
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function Shop({ run, meta, onRun, onLeave }: { run: Run; meta: Meta; onRun: (run: Run) => void; onLeave: () => void }) {
+  const full = run.army.length >= room(chapterOf(run.level).size);
+  return (
+    <section className="run-shop">
+      <Readouts run={run} />
+      <h1>The shop</h1>
+      <p className="soft">Next is level {run.level}{isBoss(run.level) ? ', a boss' : ''}, on a {chapterOf(run.level).size} by {chapterOf(run.level).size} board. {full ? 'Your army is as big as the board allows.' : `Room for ${room(chapterOf(run.level).size) - run.army.length} more pieces.`}</p>
+      <ul className="wares">
+        {(run.shop ?? []).map((item, i) => (
+          <li key={`${run.rerolls}-${item.kind}-${item.piece}`} style={{ '--i': i } as CSSProperties}>
+            {item.kind !== 'heart' && <span className="ware-piece"><Piece piece={item.piece!} /></span>}
+            <b>{item.kind === 'piece' ? `A ${NAMES[item.piece!]}` : item.kind === 'power' ? `${NAMES[item.piece!][0].toUpperCase()}${NAMES[item.piece!].slice(1)} power` : 'A heart'}</b>
+            <span>{item.kind === 'piece' ? 'Joins your army for the rest of the run.' : item.kind === 'power' ? POWER_TEXT[item.piece!] : 'One more loss you can take.'}</span>
+            <button type="button" disabled={run.coins < item.price} onClick={() => { const next = buy(run, i); if (next) onRun(next); }}>{item.price} coins</button>
+          </li>
+        ))}
+      </ul>
+      <div className="row">
+        <button type="button" className="go" onClick={onLeave}>On to level {run.level}</button>
+        <button type="button" className="quiet" disabled={run.coins < rerollPrice(run)} onClick={() => { const next = reroll(run, meta); if (next) onRun(next); }}>New wares, {rerollPrice(run)} {rerollPrice(run) === 1 ? 'coin' : 'coins'}</button>
+      </div>
+      <Army kinds={run.army} label="Your army" />
+    </section>
+  );
+}
+
+function Victory({ run, onEnd, onContinue }: { run: Run; onEnd: () => void; onContinue: () => void }) {
+  return (
+    <section className="run-end victory">
+      <h1>The King is <em>down</em></h1>
+      <p>You beat all fifty levels on {DIFFICULTIES[run.difficulty].name.toLowerCase()} with {run.army.length} pieces still standing.</p>
+      <div className="row">
+        <button type="button" className="go" onClick={onEnd}>End the run and take the stars</button>
+        <button type="button" className="quiet" onClick={onContinue}>Keep going</button>
+      </div>
+    </section>
+  );
+}
+
+function End({ summary, onClose }: { summary: { stars: number; run: Run }; onClose: () => void }) {
+  const { run, stars } = summary;
+  return (
+    <section className="run-end">
+      <h1>{run.won ? 'A won run.' : `Ended at level ${run.level}.`}</h1>
+      <p>{run.bosses} {run.bosses === 1 ? 'boss' : 'bosses'} beaten on {DIFFICULTIES[run.difficulty].name.toLowerCase()}. You earned <b>{stars} {stars === 1 ? 'star' : 'stars'}</b> for lasting upgrades.</p>
+      <button type="button" className="go" onClick={onClose}>Spend them</button>
+    </section>
+  );
+}

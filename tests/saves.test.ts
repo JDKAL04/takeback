@@ -95,6 +95,19 @@ describe('the database', () => {
     await save(ANN, '', '2026-01-07'); // a deleted game
   });
 
+  it('keeps run progress private to each player, and never older over newer', async () => {
+    const put = (user: string, stars: number, updated: string) => as(user,
+      `insert into progress (data, updated) values ($1, $2) on conflict (user_id) do update set data = excluded.data, updated = excluded.updated`,
+      [JSON.stringify({ stars }), updated]);
+    await put(ANN, 5, '2026-01-02');
+    await put(ANN, 1, '2026-01-01');
+    await put(BEN, 9, '2026-01-02');
+    expect((await as(ANN, 'select data from progress')).rows).toEqual([{ data: { stars: 5 } }]);
+    expect((await as(BEN, `update progress set data = '{"stars":99}', updated = now() where user_id = '${ANN}' returning user_id`)).rows).toEqual([]);
+    await expect(as(ANN, `insert into progress (data, updated) values ('[]', now()) on conflict (user_id) do update set data = excluded.data, updated = excluded.updated`)).rejects.toThrow(/check constraint/);
+    await expect(as(null, 'select * from progress')).rejects.toThrow(/permission denied/);
+  });
+
   it('limits how many games one player can keep', async () => {
     await as(BEN, `insert into games (id, side, level, moves, result, updated) select gen_random_uuid(), 0, 'casual', '', '*', now() from generate_series(1, 499)`);
     await expect(save(BEN, 'e2e4', '2026-01-01', '22222222-2222-4222-8222-222222222222')).rejects.toThrow(/too many/);

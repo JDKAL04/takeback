@@ -1,6 +1,6 @@
 /** What a move does, in a sentence a beginner can follow. Used to walk through puzzle solutions and refutations. */
 import { san } from './notation.ts';
-import { BISHOP, KING, PAWN, QUEEN, ROOK, Position, from, isCastle, isEnPassant, kindOf, promotionOf, squareName, to, type Move } from './position.ts';
+import { BISHOP, KING, PAWN, QUEEN, ROOK, WALL, Position, from, isCastle, isEnPassant, kindOf, promotionOf, squareName, to, type Move } from './position.ts';
 import { VALUE } from './evaluate.ts';
 
 const NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
@@ -76,7 +76,7 @@ function throughLine(position: Position, sq: number): string | null {
     const hit: number[] = [];
     for (let at = sq + step; !(at & 0x88) && hit.length < 2; at += step) {
       if (!position.board[at]) continue;
-      if (position.board[at] >> 3 === me) break;
+      if (position.board[at] === WALL || position.board[at] >> 3 === me) break;
       hit.push(at);
     }
     if (hit.length < 2) continue;

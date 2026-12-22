@@ -3,6 +3,9 @@
  *
  * The board is an array of 128 squares, 16 to a row, of which the left 8 are used. Stepping off any edge then lands on
  * an index with a bit of 0x88 set, so one test replaces four.
+ *
+ * Smaller boards (5 by 5 up to 8 by 8, for the run mode) use the bottom-left corner. The squares outside it hold WALL,
+ * which belongs to neither side, so pieces stop in front of it and can never take it.
  */
 
 export const WHITE = 0;
@@ -16,7 +19,8 @@ export const ROOK = 4;
 export const QUEEN = 5;
 export const KING = 6;
 
-/** A piece on the board is its kind, plus 8 if it is black. 0 is an empty square. */
+/** A piece on the board is its kind, plus 8 if it is black. 0 is an empty square, WALL is outside a small board. */
+export const WALL = 16;
 export const kindOf = (piece: number) => piece & 7;
 export const sideOf = (piece: number) => (piece >> 3) as Side;
 
@@ -47,6 +51,12 @@ const STRAIGHTS = [16, 1, -1, -16];
 const ALL_WAYS = [...DIAGONALS, ...STRAIGHTS];
 const STEPS = [[], [], KNIGHT_STEPS, DIAGONALS, STRAIGHTS, ALL_WAYS, ALL_WAYS];
 const SLIDES = [false, false, false, true, true, true, false];
+
+/**
+ * Powers, for the run mode: each kind of piece can get one extra way to move, for one side. `powers[side]` has bit
+ * (1 << kind) set for each kind that has it. The extra steps never slide. Pawns step sideways without taking.
+ */
+export const POWER_STEPS = [[], [1, -1], ALL_WAYS, STRAIGHTS, DIAGONALS, KNIGHT_STEPS, KNIGHT_STEPS];
 
 /** Castling rights: 1 white king side, 2 white queen side, 4 black king side, 8 black queen side. */
 const RIGHTS_LOST = new Uint8Array(128);
@@ -97,14 +107,20 @@ export class Position {
   high = 0;
   readonly kings = [-1, -1];
   readonly past: Undo[] = [];
+  /** Width and height of the board. A FEN with fewer rows makes a smaller board. */
+  readonly size: number;
+  readonly powers = [0, 0];
 
   constructor(fen = START) {
     const [rows, turn, castling, ep, quiet, moveNumber] = fen.trim().split(/\s+/);
-    rows.split('/').forEach((row, i) => {
+    const lines = rows.split('/');
+    this.size = lines.length;
+    for (let sq = 0; sq < 128; sq++) if (!(sq & 0x88) && (fileOf(sq) >= this.size || rankOf(sq) >= this.size)) this.board[sq] = WALL;
+    lines.forEach((row, i) => {
       let file = 0;
       for (const letter of row) {
         if (/\d/.test(letter)) file += Number(letter);
-        else this.place(LETTERS.indexOf(letter), square(file++, 7 - i));
+        else this.place(LETTERS.indexOf(letter), square(file++, this.size - 1 - i));
       }
     });
     this.turn = turn === 'b' ? BLACK : WHITE;
@@ -118,10 +134,10 @@ export class Position {
 
   get fen() {
     const rows = [];
-    for (let rank = 7; rank >= 0; rank--) {
+    for (let rank = this.size - 1; rank >= 0; rank--) {
       let row = '';
       let empty = 0;
-      for (let file = 0; file < 8; file++) {
+      for (let file = 0; file < this.size; file++) {
         const piece = this.board[square(file, rank)];
         if (!piece) empty++;
         else {
@@ -166,8 +182,9 @@ export class Position {
     }
   }
 
+  /** Called while the side that could take en passant is the side to move. */
   private pawnCanTake(ep: number) {
-    const pawn = rankOf(ep) === 5 ? PAWN : PAWN + 8;
+    const pawn = this.turn === WHITE ? PAWN : PAWN + 8;
     const back = pawn === PAWN ? -16 : 16;
     return [back - 1, back + 1].some((step) => !((ep + step) & 0x88) && this.board[ep + step] === pawn);
   }
@@ -197,6 +214,16 @@ export class Position {
         at += step;
       }
     }
+    const powers = this.powers[by];
+    if (powers) {
+      for (let kind = KNIGHT; kind <= KING; kind++) {
+        if (!(powers & (1 << kind))) continue;
+        for (const step of POWER_STEPS[kind]) {
+          const at = sq + step; // every power step has its opposite, so looking back from the square finds the attacker
+          if (!(at & 0x88) && board[at] === (kind | colour)) return true;
+        }
+      }
+    }
     return false;
   }
 
@@ -215,8 +242,8 @@ export class Position {
       if (!piece || piece >> 3 !== turn) continue;
       const kind = piece & 7;
       if (kind === PAWN) {
-        const start = turn === WHITE ? 1 : 6;
-        const last = turn === WHITE ? 6 : 1;
+        const start = this.size < 6 ? -1 : turn === WHITE ? 1 : this.size - 2; // no double step on the smallest boards
+        const last = turn === WHITE ? this.size - 2 : 1;
         const rank = sq >> 4;
         const add = (target: number, special = 0) => {
           if (rank === last) for (let k = QUEEN; k >= KNIGHT; k--) moves.push(pack(sq, target, k));
@@ -232,6 +259,9 @@ export class Position {
           if (board[target] && board[target] >> 3 === enemy) add(target);
           else if (target === this.ep) add(target, EN_PASSANT);
         }
+        if (this.powers[turn] & (1 << PAWN) && !capturesOnly) {
+          for (const step of POWER_STEPS[PAWN]) if (!((sq + step) & 0x88) && !board[sq + step]) moves.push(pack(sq, sq + step));
+        }
         continue;
       }
       const steps = STEPS[kind];
@@ -246,6 +276,14 @@ export class Position {
           if (!capturesOnly) moves.push(pack(sq, target));
           if (!SLIDES[kind]) break;
           target += steps[i];
+        }
+      }
+      if (this.powers[turn] & (1 << kind)) {
+        for (const step of POWER_STEPS[kind]) {
+          const target = sq + step;
+          if (target & 0x88) continue;
+          const there = board[target];
+          if (there ? there >> 3 === enemy : !capturesOnly) moves.push(pack(sq, target));
         }
       }
       if (kind === KING && !capturesOnly) this.addCastling(sq, moves);
@@ -350,6 +388,7 @@ export class Position {
   deadPosition() {
     let knights = 0;
     const bishopsOn = [0, 0];
+    if (this.powers[0] || this.powers[1]) return false; // powered pieces may mate where plain ones can't
     for (let sq = 0; sq < 128; sq = (sq + 9) & ~8) {
       const kind = kindOf(this.board[sq]);
       if (kind === PAWN || kind === ROOK || kind === QUEEN) return false;

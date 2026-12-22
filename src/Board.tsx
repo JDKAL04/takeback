@@ -23,6 +23,7 @@ export function Board({ position, view, lastMove, moves, onMove }: Props) {
 
   const targets = useMemo(() => new Set(moves.filter((m) => from(m) === selected).map(to)), [moves, selected]);
   const checked = position.inCheck() ? position.kings[position.turn] : -1;
+  const { size } = position;
 
   useEffect(() => {
     setSelected(-1);
@@ -89,12 +90,14 @@ export function Board({ position, view, lastMove, moves, onMove }: Props) {
     if (!way) return;
     event.preventDefault();
     const turn = view === WHITE ? 1 : -1;
+    const clamp = (n: number) => Math.max(0, Math.min(size - 1, n));
     const next = square(clamp(fileOf(focus) + way[0] * turn), clamp(rankOf(focus) + way[1] * turn));
     setFocus(next);
     grid.current?.querySelector<HTMLElement>(`[data-square="${next}"]`)?.focus();
   };
 
-  const order = view === WHITE ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
+  const upward = Array.from({ length: size }, (_, i) => i);
+  const order = view === WHITE ? [...upward].reverse() : upward;
   const files = [...order].reverse();
   const slide = lastMove && !dropped.current ? {
     '--dx': (fileOf(from(lastMove)) - fileOf(to(lastMove))) * (view === WHITE ? 1 : -1),
@@ -102,8 +105,8 @@ export function Board({ position, view, lastMove, moves, onMove }: Props) {
   } as CSSProperties : undefined;
 
   return (
-    <div className="board" ref={grid} role="group" aria-label="Chess board" onKeyDown={walk}>
-      {order.map((rank) => files.map((file) => {
+    <div className="board" ref={grid} role="group" aria-label="Chess board" onKeyDown={walk} style={size === 8 ? undefined : { '--size': size } as CSSProperties}>
+      {order.map((rank, row) => files.map((file, column) => {
         const sq = square(file, rank);
         const piece = position.board[sq];
         const arrived = lastMove !== undefined && to(lastMove) === sq;
@@ -119,10 +122,11 @@ export function Board({ position, view, lastMove, moves, onMove }: Props) {
         return (
           <button
             key={sq} type="button" className={`square ${state}`} data-square={sq} aria-label={label} tabIndex={sq === focus ? 0 : -1}
+            style={{ '--n': row + column } as CSSProperties}
             onFocus={() => setFocus(sq)} onClick={() => press(sq)} onPointerDown={(e) => pickUp(e, sq)}
           >
             {file === files[0] && <span className="rank" aria-hidden="true">{rank + 1}</span>}
-            {rank === order[7] && <span className="file" aria-hidden="true">{'abcdefgh'[file]}</span>}
+            {rank === order[size - 1] && <span className="file" aria-hidden="true">{'abcdefgh'[file]}</span>}
             {piece > 0 && (
               <span key={arrived ? `${lastMove}-${position.past.length}` : 'still'} className={arrived && slide ? 'holder slides' : 'holder'} style={arrived ? slide : undefined}>
                 <Piece piece={piece} />
@@ -148,4 +152,3 @@ export function Board({ position, view, lastMove, moves, onMove }: Props) {
   );
 }
 
-const clamp = (n: number) => Math.max(0, Math.min(7, n));

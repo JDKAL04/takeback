@@ -4,7 +4,7 @@
  * Every term has a value for the middle game and one for the end game. The two are mixed by how many pieces are left,
  * because a king should hide in one and walk to the centre in the other.
  */
-import { BISHOP, BLACK, KING, KNIGHT, PAWN, QUEEN, ROOK, WHITE, fileOf, rankOf, square, type Position } from './position.ts';
+import { BISHOP, BLACK, KING, KNIGHT, PAWN, QUEEN, ROOK, WALL, WHITE, fileOf, rankOf, square, type Position } from './position.ts';
 
 export const VALUE = [0, 100, 325, 335, 500, 975, 0];
 const END_VALUE = [0, 125, 300, 320, 540, 960, 0];
@@ -38,19 +38,31 @@ function placement(kind: number, file: number, rank: number): [number, number] {
   }
 }
 
-const MIDDLE = new Int16Array(16 * 128);
-const END = new Int16Array(16 * 128);
-for (let kind = PAWN; kind <= KING; kind++) {
-  for (let file = 0; file < 8; file++) {
-    for (let rank = 0; rank < 8; rank++) {
-      const [middle, end] = placement(kind, file, rank);
-      const white = kind * 128 + square(file, rank);
-      const black = (kind + 8) * 128 + square(file, 7 - rank);
-      MIDDLE[white] = MIDDLE[black] = VALUE[kind] + middle;
-      END[white] = END[black] = END_VALUE[kind] + end;
+/** Piece plus square values for a board of `size`. A smaller board is scored as if stretched to 8 by 8. */
+const TABLES = new Map<number, [Int16Array, Int16Array]>();
+function tablesFor(size: number) {
+  let found = TABLES.get(size);
+  if (found) return found;
+  const middleTable = new Int16Array(16 * 128);
+  const endTable = new Int16Array(16 * 128);
+  const stretch = (n: number) => Math.round((n * 7) / (size - 1));
+  for (let kind = PAWN; kind <= KING; kind++) {
+    for (let file = 0; file < size; file++) {
+      for (let rank = 0; rank < size; rank++) {
+        const [middle, end] = placement(kind, stretch(file), stretch(rank));
+        const white = kind * 128 + square(file, rank);
+        const black = (kind + 8) * 128 + square(file, size - 1 - rank);
+        middleTable[white] = middleTable[black] = VALUE[kind] + middle;
+        endTable[white] = endTable[black] = END_VALUE[kind] + end;
+      }
     }
   }
+  found = [middleTable, endTable];
+  TABLES.set(size, found);
+  return found;
 }
+/** What an extra power adds to a piece (see POWER_STEPS in position.ts). */
+const POWER_VALUE = [0, 30, 130, 110, 90, 220, 60];
 
 const KNIGHT_STEPS = [33, 31, 18, 14, -14, -18, -31, -33];
 const DIAGONALS = [17, 15, -15, -17];
@@ -62,6 +74,18 @@ export const tilt = {
   bishop: 0,
   /** This side wants to keep pieces on the board while it is behind: -1 for neither. */
   keeper: -1,
+  /** The side the next four belong to: -1 for neither. */
+  side: -1,
+  /** Bonus for each row its pawns have gone forward. */
+  push: 0,
+  /** Bonus for each of its pieces close to the other king. */
+  hunt: 0,
+  /** Bonus for each row its king has walked forward. */
+  walk: 0,
+  /** How much more its own king's shelter counts. */
+  caution: 0,
+  /** Material counts this many tenths more, for both sides. */
+  greed: 0,
 };
 
 const pawnsOn = [new Int8Array(10), new Int8Array(10)]; // per file, with an empty file on both sides
@@ -69,7 +93,10 @@ const front = [new Int8Array(10), new Int8Array(10)];   // the pawn furthest bac
 const pieces = new Int16Array(32);
 
 export function evaluate(position: Position): number {
-  const { board, kings } = position;
+  const { board, kings, powers, size } = position;
+  const [MIDDLE, END] = tablesFor(size);
+  const top = size - 1;
+  const stretch = size === 8 ? (n: number) => n : (n: number) => Math.round((n * 7) / top);
   let middle = 0;
   let end = 0;
   let weight = 0;
@@ -82,7 +109,7 @@ export function evaluate(position: Position): number {
   }
   for (let sq = 0; sq < 128; sq = (sq + 9) & ~8) {
     const piece = board[sq];
-    if (!piece) continue;
+    if (!piece || piece === WALL) continue;
     pieces[count++] = sq;
     const side = piece >> 3;
     const kind = piece & 7;
@@ -91,14 +118,14 @@ export function evaluate(position: Position): number {
     end += sign * END[piece * 128 + sq];
     weight += WEIGHT[kind];
     material += sign * VALUE[kind];
-    const liking = kind === KNIGHT ? tilt.knight : kind === BISHOP ? tilt.bishop : 0;
+    const liking = (kind === KNIGHT ? tilt.knight : kind === BISHOP ? tilt.bishop : 0) + (powers[side] & (1 << kind) ? POWER_VALUE[kind] : 0);
     middle += sign * liking;
     end += sign * liking;
     if (kind === BISHOP) bishops[side]++;
     if (kind === PAWN) {
       const file = fileOf(sq) + 1;
       pawnsOn[side][file]++;
-      front[side][file] = Math.min(front[side][file], side === WHITE ? rankOf(sq) : 7 - rankOf(sq));
+      front[side][file] = Math.min(front[side][file], side === WHITE ? rankOf(sq) : top - rankOf(sq));
     }
   }
 
@@ -110,7 +137,16 @@ export function evaluate(position: Position): number {
     const kind = piece & 7;
     const sign = side === WHITE ? 1 : -1;
     const file = fileOf(sq) + 1;
-    const rank = side === WHITE ? rankOf(sq) : 7 - rankOf(sq);
+    const rank = side === WHITE ? rankOf(sq) : top - rankOf(sq);
+    if (side === tilt.side) {
+      const forward = kind === PAWN ? tilt.push : kind === KING ? tilt.walk : 0;
+      middle += sign * forward * stretch(rank);
+      end += sign * forward * stretch(rank);
+      if (kind !== PAWN && kind !== KING && tilt.hunt && kings[other] >= 0) {
+        const near = Math.max(Math.abs(fileOf(sq) - fileOf(kings[other])), Math.abs(rankOf(sq) - rankOf(kings[other])));
+        middle += sign * tilt.hunt * Math.max(0, 4 - near);
+      }
+    }
     if (kind === PAWN) {
       if (pawnsOn[side][file] > 1) {
         middle -= sign * 7;
@@ -120,10 +156,10 @@ export function evaluate(position: Position): number {
         middle -= sign * 12;
         end -= sign * 10;
       }
-      // Passed: no enemy pawn ahead on this file or the next ones. An enemy pawn's rank, seen from here, is 7 minus its own.
-      if ([file - 1, file, file + 1].every((f) => !pawnsOn[other][f] || 7 - front[other][f] <= rank)) {
-        middle += sign * PASSED_MIDDLE[rank];
-        end += sign * PASSED_END[rank];
+      // Passed: no enemy pawn ahead on this file or the next ones. An enemy pawn's rank, seen from here, is top minus its own.
+      if ([file - 1, file, file + 1].every((f) => !pawnsOn[other][f] || top - front[other][f] <= rank)) {
+        middle += sign * PASSED_MIDDLE[stretch(rank)];
+        end += sign * PASSED_END[stretch(rank)];
       }
     } else if (kind === ROOK) {
       if (!pawnsOn[side][file]) {
@@ -155,11 +191,12 @@ export function evaluate(position: Position): number {
       middle += sign * 25;
       end += sign * 45;
     }
-    middle += sign * shelter(board, kings[side], side);
+    middle += sign * shelter(board, kings[side], side) * (side === tilt.side ? 1 + tilt.caution : 1);
   }
 
   const mix = Math.min(weight, FULL_WEIGHT);
   let score = Math.trunc((middle * mix + end * (FULL_WEIGHT - mix)) / FULL_WEIGHT);
+  score += Math.trunc((material * tilt.greed) / 10);
   if (tilt.keeper >= 0) {
     const sign = tilt.keeper === WHITE ? 1 : -1;
     if (sign * material < -50) score += sign * weight * 8; // every piece still on the board is worth more to it
@@ -174,7 +211,7 @@ function reach(board: Uint8Array, sq: number, steps: number[], slides: boolean) 
     let at = sq + steps[i];
     while (!(at & 0x88)) {
       if (board[at]) {
-        if (board[at] >> 3 !== board[sq] >> 3) free++;
+        if (board[at] !== WALL && board[at] >> 3 !== board[sq] >> 3) free++;
         break;
       }
       free++;

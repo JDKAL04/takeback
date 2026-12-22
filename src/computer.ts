@@ -8,6 +8,15 @@ let worker: Worker | undefined;
 
 /** Ask for a move. The returned function cancels the question. */
 export function askComputer(moves: Move[], level: Level, options: Options, answer: (move: Move) => void): () => void {
+  return ask({ kind: 'move', moves, level, options }, answer);
+}
+
+/** Ask for a move in a run fight. The returned function cancels the question. */
+export function askRunMove(question: Omit<Extract<Question, { kind: 'run' }>, 'kind'>, answer: (move: Move) => void): () => void {
+  return ask({ kind: 'run', ...question }, answer);
+}
+
+function ask(question: Question, answer: (move: Move) => void): () => void {
   worker ??= start();
   const asked = worker;
   let done = false;
@@ -15,7 +24,7 @@ export function askComputer(moves: Move[], level: Level, options: Options, answe
     done = true;
     answer(data);
   };
-  asked.postMessage({ kind: 'move', moves, level, options } satisfies Question);
+  asked.postMessage(question);
   return () => {
     if (done) return;
     asked.terminate(); // a search can't be interrupted from outside

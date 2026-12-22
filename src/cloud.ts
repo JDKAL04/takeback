@@ -53,3 +53,15 @@ export async function push(games: SavedGame[]) {
   const { error } = await (await connect()).from('games').upsert(rows, { onConflict: 'user_id,id' });
   if (error) throw error;
 }
+
+/** Run-mode progress in the account, or null if there is none yet. */
+export async function pullProgress<T>(): Promise<T | null> {
+  const { data, error } = await (await connect()).from('progress').select('data').maybeSingle();
+  if (error) throw error;
+  return (data?.data as T | undefined) ?? null;
+}
+
+export async function pushProgress(data: { updated: string }) {
+  const { error } = await (await connect()).from('progress').upsert({ data, updated: data.updated }, { onConflict: 'user_id' });
+  if (error) throw error;
+}

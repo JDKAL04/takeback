@@ -33,3 +33,23 @@ begin
   return new;
 end $$;
 create trigger guard_games before insert or update on public.games for each row execute function public.guard_games();
+
+-- Run-mode progress: stars and lasting upgrades, one row per player.
+create table public.progress (
+  user_id uuid primary key default auth.uid() references auth.users on delete cascade,
+  data jsonb not null check (jsonb_typeof(data) = 'object' and pg_column_size(data) < 4000),
+  updated timestamptz not null
+);
+alter table public.progress enable row level security;
+create policy "own progress" on public.progress for all to authenticated
+  using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+revoke all on public.progress from anon, public;
+grant select, insert, update on public.progress to authenticated;
+
+create function public.guard_progress() returns trigger language plpgsql security invoker set search_path = '' as $$
+begin
+  if tg_op = 'UPDATE' and new.updated <= old.updated then return null; end if;
+  new.updated := least(new.updated, now() + interval '5 minutes');
+  return new;
+end $$;
+create trigger guard_progress before insert or update on public.progress for each row execute function public.guard_progress();
