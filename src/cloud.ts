@@ -18,12 +18,22 @@ export const normalName = (name: string) => name.trim().toLowerCase();
 /** Tells the username when someone logs in or out. */
 export async function watchAccount(tell: (username: string | null) => void): Promise<() => void> {
   const { auth } = await connect();
-  const { data } = auth.onAuthStateChange((_, session) => {
+  const { data } = auth.onAuthStateChange((event, session) => {
     const user = session?.user;
     tell(user ? String(user.user_metadata.username ?? user.email?.split('@')[0] ?? '') : null);
+    // A login kept in the browser may belong to an account that no longer exists. Ask the server once per visit,
+    // and sign out only on a clear answer, so a lost connection never logs anyone out.
+    if (event === 'INITIAL_SESSION' && session) {
+      setTimeout(() => void auth.getUser().then(({ error }) => {
+        if (error && GONE.has(error.code ?? '')) void auth.signOut({ scope: 'local' });
+      }), 0);
+    }
   });
   return () => data.subscription.unsubscribe();
 }
+
+/** What the login server says when the account or its session has been removed. */
+const GONE = new Set(['user_not_found', 'session_not_found', 'bad_jwt']);
 
 const OFFLINE = 'The login service did not answer. Your games are still saved in this browser.';
 const EXPLAIN: Record<string, string> = {
