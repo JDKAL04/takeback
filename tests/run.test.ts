@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BLACK, KNIGHT, PAWN, Position, QUEEN, WHITE } from '../src/engine/position.ts';
 import {
   BOSSES, CHAPTERS, DIFFICULTIES, FINAL, afterFight, mergeMeta, buy, buyUpgrade, chapterOf, fightFor, fightOver, isBoss, newMeta, newRun,
-  positionFor, priceScale, readMeta, rerollPrice, room, setUp, skillFor, starsFor, strengthAt, survivors,
+  positionFor, priceScale, stock, readMeta, rerollPrice, room, setUp, skillFor, starsFor, strengthAt, survivors,
 } from '../src/run/run.ts';
 import { songFor } from '../src/run/sound.ts';
 
@@ -97,6 +97,18 @@ describe('the run', () => {
     const early = afterFight(newRun(2, meta, 7), 'won', [PAWN], meta);
     const late = { ...early, level: 45 };
     expect(rerollPrice(late)).toBe(3 * rerollPrice(early));
+  });
+
+  it('the Haggler discount grows with the prices', () => {
+    const plain = newMeta();
+    const haggler = { ...newMeta(), upgrades: [{}, {}, { discount: 1 }, {}, {}] as Record<string, number>[] };
+    const at45 = { ...newRun(2, plain, 7), level: 45, army: [] };
+    const full = stock(at45, plain);
+    const cut = stock(at45, haggler);
+    expect(cut.map((it) => it.kind + it.piece)).toEqual(full.map((it) => it.kind + it.piece)); // same wares, cheaper
+    expect(cut.map((it, i) => full[i].price - it.price)).toEqual(full.map(() => 3));
+    const early = { ...at45, level: 3 };
+    expect(stock(early, haggler).map((it, i) => stock(early, plain)[i].price - it.price).every((d) => d === 1 || d === 0)).toBe(true);
   });
 
   it('a fight ends when a king is left alone, as well as by checkmate', () => {

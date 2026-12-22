@@ -82,7 +82,7 @@ export const UPGRADES: Upgrade[] = [
   { id: 'coins', name: 'Purse', about: 'Start every run with 4 more coins.', costs: [3, 6, 9] },
   { id: 'heart', name: 'Second wind', about: 'One more heart in every run.', costs: [8, 16] },
   { id: 'piece', name: 'Better start', about: 'Your starting knight becomes a bishop, then a rook.', costs: [8, 18] },
-  { id: 'discount', name: 'Haggler', about: 'Everything in the shop costs a coin less.', costs: [6, 14] },
+  { id: 'discount', name: 'Haggler', about: 'Everything in the shop costs less: a coin off early in a run, rising with the prices to three coins off late. Level 2 doubles it.', costs: [6, 14] },
   { id: 'sidestep', name: 'Light feet', about: 'Your pawns can always step sideways.', costs: [12] },
 ];
 
@@ -425,7 +425,8 @@ export function stock(run: Run, meta: Meta): Item[] {
       item = { kind: 'power', piece, price: POWER_PRICE[piece] };
     } else item = { kind: 'heart', price: 7 };
     if (items.some((it) => it.kind === item.kind && it.piece === item.piece)) continue;
-    items.push({ ...item, price: Math.max(1, Math.round(item.price * scale) - off) });
+    // The discount rises with the prices, so it is worth as much late in a run as early.
+    items.push({ ...item, price: Math.max(1, Math.round(item.price * scale) - Math.round(off * scale)) });
   }
   return items;
 }
