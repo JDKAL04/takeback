@@ -110,7 +110,7 @@ button:disabled { opacity: 0.45; cursor: default; }
   .tabs { flex-wrap: wrap; row-gap: 0; }
   .tabs button { padding-inline: 0.6rem; white-space: nowrap; }
   .tabs .brand { display: none; }
-  main { grid-template-columns: minmax(0, var(--board)); padding: 0 0 2rem; gap: 1rem; }
+  main { grid-template-columns: minmax(0, min(var(--board), 100%)); padding: 0 0 2rem; gap: 1rem; }
   .side { padding-inline: 1rem; max-height: none; overflow: visible; }
   h1 { min-height: 0; font-size: 2.4rem; }
 }
@@ -499,3 +499,14 @@ button:disabled { opacity: 0.45; cursor: default; }
 }
 .per-difficulty { padding: 0.6rem 0.8rem; border: 1.5px solid color-mix(in oklab, var(--accent) 55%, transparent); border-radius: 8px;
   background: color-mix(in oklab, var(--accent) 14%, transparent); color: var(--ink); max-width: 75ch; }
+
+/* Main buttons take the chapter's accent, so they change with the theme as the run goes on. */
+.run button.go:disabled { opacity: 0.5; }
+/* Hearts get a heart. */
+.heart-icon { width: 0.8em; height: 0.8em; margin-right: 0.15em; vertical-align: -0.05em; fill: var(--accent); }
+.ware-piece .heart-icon { width: 100%; height: 100%; margin: 0; }
+/* The key for the dot that marks a piece with a power, drawn like the dot on the board. */
+.power-key { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.9rem; color: var(--soft); }
+.power-dot { flex: none; width: 0.75rem; height: 0.75rem; border-radius: 50%; background: var(--mark); box-shadow: 0 0 0 2px var(--table, transparent); }
+/* Keyboard shortcuts named on their buttons. */
+kbd { font-family: 'JetBrains Mono Variable', monospace; font-size: 0.72em; padding: 0.05em 0.35em; margin-left: 0.35em; border: 1px solid var(--line); border-radius: 4px; color: var(--soft); }

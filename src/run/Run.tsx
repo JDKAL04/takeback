@@ -160,11 +160,24 @@ const ORDINARY = ['pawn', 'knight', 'bishop', 'rook', 'queen'];
 const spriteFor = (fight: Fight, level: number) =>
   fight.boss?.id ?? ORDINARY[CHAPTERS.findIndex((c) => c.kind === chapterOf(level).kind)] ?? 'queen';
 
+function HeartIcon() {
+  return (
+    <svg className="heart-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 21s-7.5-4.6-9.6-9.4C.9 8.1 3 4 6.9 4c2.2 0 3.8 1.2 5.1 3 1.3-1.8 2.9-3 5.1-3C21 4 23.1 8.1 21.6 11.6 19.5 16.4 12 21 12 21z" />
+    </svg>
+  );
+}
+
+/** What the dot on a piece means, shown wherever a side in this fight has a power. */
+function PowerKey({ powers }: { powers: number }) {
+  return powers ? <p className="power-key"><span className="power-dot" aria-hidden="true" /> A dot on a piece means it has a power. The rules below say what each power does.</p> : null;
+}
+
 function Readouts({ run }: { run: Run }) {
   return (
     <dl className="readouts">
       <div><dt>Level</dt><dd><Count value={run.level} />{run.level <= FINAL && <small>/{FINAL}</small>}</dd></div>
-      <div className={run.hearts === 1 ? 'low' : ''}><dt>Hearts</dt><dd key={run.hearts} className="heart"><Count value={run.hearts} /></dd></div>
+      <div className={run.hearts === 1 ? 'low' : ''}><dt>Hearts</dt><dd key={run.hearts} className="heart"><HeartIcon /><Count value={run.hearts} /></dd></div>
       <div><dt>Coins</dt><dd><Count value={run.coins} /></dd></div>
     </dl>
   );
@@ -536,6 +549,7 @@ function Before({ run, onFight, onQuit }: { run: Run; onFight: () => void; onQui
         <span className="versus-mark">against</span>
         <Army kinds={fight.enemy} black label="The computer's army" />
       </div>
+      <PowerKey powers={run.powers | fight.enemyPowers} />
       <Rules fight={fight} run={run} />
       <div className="row">
         <button type="button" className="go" onClick={onFight}>{fight.boss ? 'Face the boss' : 'Fight'}</button>
@@ -569,7 +583,15 @@ function FightView({ run, moves, meta, onMoves, onDone, onQuit }: {
   const [giveUp, setGiveUp] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setEntering(false), fight.boss ? 3800 : 1400);
-    return () => clearTimeout(timer);
+    // Any key or tap skips the entrance.
+    const skip = () => setEntering(false);
+    window.addEventListener('keydown', skip, { once: true });
+    window.addEventListener('pointerdown', skip, { once: true });
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('keydown', skip);
+      window.removeEventListener('pointerdown', skip);
+    };
   }, [fight.boss]);
   const myTurn = !over && position.turn === WHITE;
   const report = useRef(onMoves); // the parent makes a new function each time; the computer's question must not restart
@@ -635,6 +657,7 @@ function FightView({ run, moves, meta, onMoves, onDone, onQuit }: {
           <Army kinds={run.army} label="Your army" />
           <Army kinds={fight.enemy} black label="The computer's army" />
         </div>
+        <PowerKey powers={run.powers | fight.enemyPowers} />
         <Rules fight={fight} run={run} />
       </section>
     </main>
@@ -653,7 +676,7 @@ function Shop({ run, meta, onRun, onLeave, onQuit }: { run: Run; meta: Meta; onR
       <ul className="wares">
         {(run.shop ?? []).map((item, i) => (
           <li key={`${run.rerolls}-${item.kind}-${item.piece}`} style={{ '--i': i } as CSSProperties}>
-            {item.kind !== 'heart' && <span className="ware-piece"><Piece piece={item.piece!} /></span>}
+            <span className="ware-piece">{item.kind === 'heart' ? <HeartIcon /> : <Piece piece={item.piece!} />}</span>
             <b>{item.kind === 'piece' ? `A ${NAMES[item.piece!]}` : item.kind === 'power' ? `${NAMES[item.piece!][0].toUpperCase()}${NAMES[item.piece!].slice(1)} power` : 'A heart'}</b>
             <span>{item.kind === 'piece' ? 'Joins your army for the rest of the run.' : item.kind === 'power' ? POWER_TEXT[item.piece!] : 'One more loss you can take.'}</span>
             <button type="button" disabled={run.coins < item.price} onClick={() => { const next = buy(run, i); if (next) { setBought(true); onRun(next); } }}>{item.price} coins</button>

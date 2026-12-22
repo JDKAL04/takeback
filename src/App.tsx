@@ -195,6 +195,21 @@ export function App() {
     start(newGame(WHITE, 'casual'));
   };
   const canUndo = moves.length > (side === WHITE ? 0 : 1);
+  // Keyboard: Ctrl+Z (or Backspace) takes back, T turns the board. Typing in a field is left alone.
+  const keys = useRef({ undo, canUndo, turn: () => setTurned((t) => !t) });
+  keys.current = { undo, canUndo, turn: () => setTurned((t) => !t) };
+  useEffect(() => {
+    if (tab !== 'play') return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (target.closest('input, textarea, select') || e.altKey) return;
+      if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') || (e.key === 'Backspace' && !e.ctrlKey && !e.metaKey)) {
+        if (keys.current.canUndo) { e.preventDefault(); keys.current.undo(); }
+      } else if (e.key.toLowerCase() === 't' && !e.ctrlKey && !e.metaKey) keys.current.turn();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [tab]);
   const contrastSwitch = (
     <label className="switch"><input type="checkbox" checked={contrast} onChange={(e) => setContrast(e.target.checked)} /> High-contrast board</label>
   );
@@ -265,8 +280,8 @@ export function App() {
           <Captured position={position} />
           <Moves written={written} shown={shown} onLook={(n) => setLooking(n === moves.length ? null : n)} />
           <div className="actions">
-            <button type="button" onClick={undo} disabled={!canUndo}>Take back</button>
-            <button type="button" onClick={() => setTurned(!turned)}>Turn board</button>
+            <button type="button" onClick={undo} disabled={!canUndo} aria-keyshortcuts="Control+Z Backspace">Take back <kbd>Ctrl Z</kbd></button>
+            <button type="button" onClick={() => setTurned(!turned)} aria-keyshortcuts="T">Turn board <kbd>T</kbd></button>
             {over
               ? <button type="button" onClick={() => download(game, written, ended)}>Download game</button>
               : <Confirm label="Resign" sure="Really resign?" disabled={!moves.length} onYes={() => setGame({ ...game, resigned: true })} />}

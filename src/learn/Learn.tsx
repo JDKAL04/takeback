@@ -64,6 +64,17 @@ function Explore({ book, tabs, onLesson, onGuide, onPlayFrom }: { book: Book | n
   }, [moves]);
   const play = (move: Move) => setMoves((all) => [...all, move]);
 
+  // For someone new, the beginner course comes first; once they are exploring an opening it moves below.
+  const howToPlay = (
+    <section className="lessons">
+      <h2>How to play chess</h2>
+      <ul>
+        {GUIDES.map((g, i) => (
+          <li key={g.name}><button type="button" className="open" onClick={() => onGuide(g)}>{i + 1}. {g.name}<small>{g.about}</small></button></li>
+        ))}
+      </ul>
+    </section>
+  );
   return (
     <main>
       <Board position={position} view={WHITE} lastMove={moves[moves.length - 1]} moves={position.moves()} onMove={play} />
@@ -71,8 +82,9 @@ function Explore({ book, tabs, onLesson, onGuide, onPlayFrom }: { book: Book | n
         {tabs}
         <h1 aria-live="polite">{name ?? (moves.length ? 'An unnamed line' : 'Learn chess')}</h1>
         <p className="versus">
-          {moves.length ? written.map((w, i) => (i % 2 ? `${w} ` : `${i / 2 + 1}. ${w} `)).join('') : 'New to chess? Start with How to play chess below. Or play moves for both sides here to see which opening you are in.'}
+          {moves.length ? written.map((w, i) => (i % 2 ? `${w} ` : `${i / 2 + 1}. ${w} `)).join('') : 'New to chess? Start with How to play chess, just below. Or play moves for both sides here to see which opening you are in.'}
         </p>
+        {!moves.length && howToPlay}
         {!book && <p className="versus">Loading the list of openings.</p>}
         {next.length > 0 && (
           <section className="next">
@@ -90,14 +102,8 @@ function Explore({ book, tabs, onLesson, onGuide, onPlayFrom }: { book: Book | n
           <button type="button" onClick={() => setMoves([])} disabled={!moves.length}>Start again</button>
           {moves.length > 0 && <button type="button" onClick={() => onPlayFrom(moves, position.turn)}>Play on against the computer</button>}
         </div>
-        <section className="lessons">
-          <h2>How to play chess</h2>
-          <ul>
-            {GUIDES.map((g, i) => (
-              <li key={g.name}><button type="button" className="open" onClick={() => onGuide(g)}>{i + 1}. {g.name}<small>{g.about}</small></button></li>
-            ))}
-          </ul>
-        </section>
+
+        {moves.length > 0 && howToPlay}
         <section className="lessons">
           <h2>Opening lessons</h2>
           <ul>
