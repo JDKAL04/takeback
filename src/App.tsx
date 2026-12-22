@@ -9,6 +9,11 @@ import { BLACK, Position, WHITE, sideOf, kindOf, type Move, type Result, type Si
 import { loadAll, readMoves, storeAll, writeMove, type SavedGame } from './saves.ts';
 import { Piece } from './pieces.tsx';
 import { PuzzleList, PuzzleView, usePuzzles, type Puzzle } from './Puzzles.tsx';
+import { Practice, type Problem } from './Practice.tsx';
+import { Learn } from './learn/Learn.tsx';
+
+type Tab = 'play' | 'puzzles' | 'learn';
+const TABS: [Tab, string][] = [['play', 'Play'], ['puzzles', 'Puzzles'], ['learn', 'Learn']];
 
 interface Game {
   id: string;
@@ -73,6 +78,12 @@ export function App() {
   const [mirrorNext, setMirrorNext] = useState(() => remembered(MIRROR));
   const [contrast, setContrast] = useState(() => remembered(CONTRAST));
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
+  const [tab, setTab] = useState<Tab>('play');
+  const [problems, setProblems] = useState<Problem[] | null>(null);
+  useEffect(() => {
+    if (tab !== 'puzzles' || problems) return;
+    void import('./data/puzzles.json').then(({ default: all }) => setProblems(all as Problem[]));
+  }, [tab, problems]);
   const { waiting, looking: lookingThrough, finish } = usePuzzles(saves);
   const spent = useRef(0); // milliseconds the person took for their last move
   const turnStarted = useRef(0);
@@ -155,12 +166,43 @@ export function App() {
     <label className="switch"><input type="checkbox" checked={contrast} onChange={(e) => setContrast(e.target.checked)} /> High-contrast board</label>
   );
 
+  const tabs = (
+    <nav className="tabs" aria-label="Sections">
+      {TABS.map(([id, label]) => (
+        <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => {
+          setPuzzle(null);
+          setTab(id);
+        }}>{label}</button>
+      ))}
+    </nav>
+  );
+
+  if (tab === 'learn') {
+    return (
+      <div className="app">
+        <Learn tabs={tabs} onPlayFrom={(from, playAs) => {
+          start({ ...newGame(playAs, level, 'plain', mirrorNext), moves: from });
+          setTab('play');
+        }} />
+      </div>
+    );
+  }
+
+  if (tab === 'puzzles' && !puzzle) {
+    const own = <PuzzleList waiting={waiting} looking={lookingThrough} onStart={() => setPuzzle(waiting[0])} />;
+    return (
+      <div className="app">
+        {problems ? <Practice problems={problems} tabs={tabs} extra={own} /> : <main><section className="side">{tabs}<p className="versus">Loading puzzles.</p></section></main>}
+      </div>
+    );
+  }
+
   if (puzzle) {
     const next = waiting.find((p) => p.save.id !== puzzle.save.id || p.index !== puzzle.index);
     return (
       <div className="app">
         <PuzzleView key={puzzle.save.id + puzzle.index} puzzle={puzzle} onDone={() => finish(puzzle)}
-          onNext={next && (() => setPuzzle(next))} onLeave={() => setPuzzle(null)} />
+          onNext={next && (() => setPuzzle(next))} onLeave={() => setPuzzle(null)} tabs={tabs} />
       </div>
     );
   }
@@ -170,6 +212,7 @@ export function App() {
       <main>
         <Board position={position} view={(side ^ (turned ? 1 : 0)) as Side} lastMove={moves[shown - 1]} moves={possible} onMove={playMine} />
         <section className="side" aria-label="Game">
+          {tabs}
           <h1 aria-live="polite">{headline(game, now, ended, myTurn)}</h1>
           <p className="versus">
             You play {side === WHITE ? 'white' : 'black'}. The computer plays at {LEVELS[level].name.toLowerCase()} level{style !== 'plain' && <>, and is {STYLES[style].name.toLowerCase()}: {STYLES[style].about.charAt(0).toLowerCase() + STYLES[style].about.slice(1)}</>}{style === 'plain' && '.'}
@@ -186,7 +229,6 @@ export function App() {
               : <Confirm label="Resign" sure="Really resign?" disabled={!moves.length} onYes={() => setGame({ ...game, resigned: true })} />}
           </div>
           {notStored && <p className="warning" role="alert">This browser is not storing data, so your games will be gone when you close the page.</p>}
-          <PuzzleList waiting={waiting} looking={lookingThrough} onStart={() => setPuzzle(waiting[0])} />
           <NewGame level={level} style={style} mirror={mirrorNext} onStart={(s, l, st, m) => {
             setMirrorNext(m);
             remember(MIRROR, m);

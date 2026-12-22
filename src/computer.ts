@@ -23,6 +23,17 @@ export function askComputer(moves: Move[], level: Level, options: Options, answe
   };
 }
 
+/** The best answer in a position, for showing why a puzzle move fails. Its own worker, so it is never stuck behind the others. */
+let helper: Worker | undefined;
+export function bestReply(fen: string): Promise<Move> {
+  helper ??= start();
+  const asked = helper;
+  return new Promise((resolve) => {
+    asked.onmessage = ({ data }: MessageEvent<Move>) => resolve(data);
+    asked.postMessage({ kind: 'reply', fen } satisfies Question);
+  });
+}
+
 /** Its own worker, so looking through old games never slows down the game being played. Games are looked at one by one. */
 let looker: Worker | undefined;
 let queue = Promise.resolve();

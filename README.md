@@ -43,6 +43,12 @@ In the game, Best takes 2 seconds a move. These numbers are on Stockfish's own s
 - **A clock that copies you.** If you choose, the computer thinks exactly as long as you took for your last move.
 - **A record per opponent.** Your wins, losses and take-backs against each strength and personality, from your saved games.
 - **High-contrast board** for low vision and colour blindness.
+- **Puzzles tab.** 480 puzzles from the Lichess puzzle database, 40 per 200 rating points from 400 to 2800, mixed by idea (fork, pin, skewer, back-rank mate and so on). A wrong move is answered by the computer and both moves are explained. Any solution can be walked through one step at a time. Your puzzle rating goes up and down as you solve.
+- **Learn tab.** Ten common openings, each move with the reason it is played, which you can step through and then practise. Or play any moves and see which of 3,865 named openings you are in, and which known moves come next.
+
+### Data
+
+Both are from Lichess and free to use (CC0): the [puzzle database](https://database.lichess.org/#puzzles) and the [opening names](https://github.com/lichess-org/chess-openings). `tools/pick-puzzles.py` picks the practice puzzles from the full puzzle file. The lesson texts and the move explanations were written for this game.
 
 ## How the computer thinks
 
@@ -58,6 +64,8 @@ It runs in a Web Worker, so the board never freezes.
 | `src/engine/notation.ts` | Written moves and PGN |
 | `src/engine/player.ts` | Strengths and personalities |
 | `src/engine/puzzles.ts` | Finding puzzles in a finished game |
+| `src/engine/explain.ts` | What a move does, in a sentence |
+| `src/learn/` | Opening lessons and the opening list |
 | `src/saves.ts`, `src/cloud.ts` | Saved games, in the browser and in an account |
 
 ## Accounts (optional)

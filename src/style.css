@@ -124,3 +124,20 @@ button:disabled { opacity: 0.45; cursor: default; }
 [data-contrast] .square.last::before { opacity: 1; background: none; box-shadow: inset 0 0 0 clamp(3px, 0.8vmin, 6px) var(--black); }
 [data-contrast] .piece.white .shape { stroke-width: 6; }
 [data-contrast] .piece.black .shape { stroke-width: 4; }
+
+/* --- Tabs, lessons and practice --- */
+.tabs { display: flex; gap: 0.25rem; border-bottom: 1.5px solid var(--line); }
+.tabs button { border: 0; border-radius: 6px 6px 0 0; padding: 0.45rem 0.9rem; color: var(--soft); font-weight: 650; margin-bottom: -1.5px; border-bottom: 3px solid transparent; }
+.tabs [aria-current] { color: var(--ink); border-bottom-color: var(--mark); }
+.step { background: var(--table-deep); border-radius: 6px; padding: 0.7rem 0.9rem; }
+.step b { margin-right: 0.35rem; }
+.next ul, .lessons ul { display: grid; gap: 0.4rem; margin-top: 0.5rem; }
+.next button { width: 100%; text-align: left; padding: 0.35rem 0.7rem; color: var(--soft); }
+.next b { color: var(--ink); margin-right: 0.4rem; }
+.lessons .open { width: 100%; text-align: left; line-height: 1.25; }
+.lessons small { display: block; color: var(--soft); margin-top: 0.15rem; }
+.principles ol { list-style: decimal; padding-left: 1.3rem; display: grid; gap: 0.4rem; margin-top: 0.5rem; color: var(--soft); }
+.band { display: grid; gap: 0.2rem; color: var(--soft); font-size: 0.95rem; max-width: 12rem; }
+.band option { background: var(--table); }
+.credit { color: var(--soft); font-size: 0.85rem; }
+.credit a { color: var(--ink); }

@@ -1,5 +1,5 @@
 /** Puzzles made from the person's own finished games. They are kept in this browser only. */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Board } from './Board.tsx';
 import { lookForPuzzles } from './computer.ts';
 import { san } from './engine/notation.ts';
@@ -89,7 +89,7 @@ export function PuzzleList({ waiting, looking, onStart }: { waiting: Puzzle[]; l
 
 const better = (gain: number) => (gain >= 900 ? 'worth more than a queen' : `about ${(gain / 100).toFixed(1)} pawns better`);
 
-export function PuzzleView({ puzzle, onDone, onNext, onLeave }: { puzzle: Puzzle; onDone: () => void; onNext?: () => void; onLeave: () => void }) {
+export function PuzzleView({ puzzle, onDone, onNext, onLeave, tabs }: { puzzle: Puzzle; onDone: () => void; onNext?: () => void; onLeave: () => void; tabs: ReactNode }) {
   const { save, found } = puzzle;
   const moves = useMemo(() => readMoves(save.moves) ?? [], [save.moves]);
   const start = useMemo(() => {
@@ -134,6 +134,7 @@ export function PuzzleView({ puzzle, onDone, onNext, onLeave }: { puzzle: Puzzle
     <main>
       <Board position={position} view={save.side} lastMove={answer ? answer.move : moves[found.ply - 1]} moves={legal} onMove={tryMove} />
       <section className="side" aria-label="Puzzle">
+        {tabs}
         <h1 aria-live="polite">{!answer ? `Better than ${found.played}?` : answer.shown ? `It was ${answer.text}.` : `Yes, ${answer.text}.`}</h1>
         <p className="versus">
           Your game against {opponent}, {date}, move {Math.floor(found.ply / 2) + 1}. You played {found.played} here.
@@ -148,7 +149,7 @@ export function PuzzleView({ puzzle, onDone, onNext, onLeave }: { puzzle: Puzzle
         <div className="actions">
           {!answer && <button type="button" onClick={show}>Show the answer</button>}
           {answer && onNext && <button type="button" className="main" onClick={onNext}>Next puzzle</button>}
-          <button type="button" onClick={onLeave}>Back to the game</button>
+          <button type="button" onClick={onLeave}>Back to puzzles</button>
         </div>
       </section>
     </main>

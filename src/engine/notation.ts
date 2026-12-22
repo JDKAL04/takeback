@@ -34,7 +34,8 @@ export function san(position: Position, move: Move): string {
 /** The move that this text means here, or undefined. */
 export function moveFrom(position: Position, text: string): Move | undefined {
   const clean = text.replace(/[+#!?]+$/, '');
-  return position.moves().find((move) => san(position, move).replace(/[+#]$/, '') === clean);
+  const target = clean.match(/[a-h][1-8](?=(=[NBRQ])?$)/)?.[0]; // only moves to that square can match; none for castling
+  return position.moves().find((move) => (!target || squareName(to(move)) === target) && san(position, move).replace(/[+#]$/, '') === clean);
 }
 
 /** Play a list of written moves from the start. Returns null if one of them is not possible. */
