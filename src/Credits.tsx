@@ -1,6 +1,21 @@
 /** Who made the game, and the free work it is built on. */
 const link = (href: string, text: string) => <a href={href} target="_blank" rel="noreferrer">{text}</a>;
 
+/** Title, composer and OpenGameArt page of every track, all CC0. */
+const TRACKS: [string, string, string][] = [
+  ['Stage Select and Stage 1, from Chiptune Adventures', 'Juhani Junkala (roguelike home and shop)', '4-chiptunes-adventure'],
+  ['Lofi Hip Hop Loop', 'omfgdude', 'lofi-hip-hop-loop'],
+  ['Lofi again', 'omfgdude', 'lofi-again'],
+  ['lofi hip hop', 'omfgdude', 'lofi-hip-hop'],
+  ['Chill lofi inspired', 'omfgdude, made loopable by qubodup', 'chill-lofi-inspired-loop-edit'],
+  ['Samurai Champloo Inspired Loop', 'omfgdude', 'samurai-champloo-insipired-loop'],
+  ['A cup of tea, Cat caffe and Rainy Forest, from the lofi Compilation', 'TAD', 'lofi-compilation'],
+  ['Since 2 A.M.', 'TAD', 'since-2-am'],
+  ['Funky Hip Hop Lofi Jam (boss fights)', 'omfgdude', 'funky-hip-hop-lofi-jam'],
+  ['Midnight Cruiser (boss fights)', 'Zane Little Music', 'midnight-cruiser'],
+  ['Old Broken Radio (boss fights)', 'Gichco', 'lo-fi-chiptune-glitch-dnb'],
+];
+
 export function Credits() {
   return (
     <main className="credits-page">
@@ -15,8 +30,11 @@ export function Credits() {
         <dl>
           <dt>Music</dt>
           <dd>
-            "Stage Select" and "Stage 1", the tunes on the roguelike's home and shop screens, are from {link('https://opengameart.org/content/4-chiptunes-adventure', 'Chiptune Adventures')} by {link('https://juhanijunkala.com/', 'Juhani Junkala')}, published by SubspaceAudio on OpenGameArt under CC0.
-            The lofi in the fights and the sound effects are made by the game itself, a new song for every level.
+            All the music is CC0, free for anyone to use, from {link('https://opengameart.org', 'OpenGameArt')}. Thank you to its composers.
+            <ul className="tracks">
+              {TRACKS.map(([title, by, page]) => <li key={title}>{link(`https://opengameart.org/content/${page}`, title)} by {by}</li>)}
+            </ul>
+            The sound effects are made by the game itself.
           </dd>
           <dt>Puzzles</dt>
           <dd>The practice puzzles are from the {link('https://database.lichess.org/#puzzles', 'Lichess puzzle database')}, CC0.</dd>

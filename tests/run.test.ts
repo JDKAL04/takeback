@@ -1,9 +1,11 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BLACK, KNIGHT, PAWN, Position, QUEEN, WHITE } from '../src/engine/position.ts';
 import {
   BOSSES, CHAPTERS, DIFFICULTIES, FINAL, afterFight, buy, buyUpgrade, chapterOf, fightFor, fightOver, isBoss, newMeta, newRun,
   positionFor, room, setUp, skillFor, starsFor, strengthAt, survivors,
 } from '../src/run/run.ts';
+import { songFor } from '../src/run/sound.ts';
 
 describe('the run', () => {
   it('has fifty levels in six chapters, bosses at 10, 20, 30, 40, 49 and 50, and goes on after', () => {
@@ -89,6 +91,19 @@ describe('the run', () => {
       const boss = BOSSES[chapter.kind];
       expect(boss.powers).toBeGreaterThan(0);
       expect(setUp(chapter.size, [PAWN], boss.army, 0, boss.powers)).toMatch(/ w - - 0 1$/);
+    }
+  });
+});
+
+describe('music', () => {
+  it('gives the nine fights of a chapter nine different songs, bosses a faster one, and every file is there', () => {
+    for (const chapter of CHAPTERS) {
+      const index = CHAPTERS.indexOf(chapter);
+      const fights = [...Array(chapter.last - chapter.first)].map((_, i) => songFor(chapter.first + i, index, false));
+      expect(new Set(fights).size).toBe(fights.length);
+      const boss = songFor(chapter.last, index, true);
+      expect(fights).not.toContain(boss);
+      for (const song of [...fights, boss]) expect(existsSync(`public${song}`), song).toBe(true);
     }
   });
 });

@@ -66,7 +66,7 @@ The game shows the rounded result next to each level: Beginner about 900, Casual
   - Small boards and powers are checked against a second, simple version of the rules written only for the tests.
   - Your run saves itself after every move, and Save and quit takes you back to the roguelike's home, where Continue picks it up. Losing a run also takes you there, with what it earned, your lasting upgrades and a table of stats.
   - Each boss has its own name, personality, power and entrance on the board.
-  - Music: every fight gets its own lofi song, made by the game for that level, and bosses get an uptempo one. The home and shop screens play two CC0 chiptunes by Juhani Junkala. Both can be muted on every screen.
+  - Music: CC0 tracks from OpenGameArt, all credited on the game's Credits page. The nine fights of each chapter each get a different calm lofi track, bosses get faster, harder ones, and the home and shop screens play chiptunes by Juhani Junkala. Music and sounds can be muted on every screen.
   - With an account, the run in progress, the stars, the upgrades and the stats all follow you to any device.
 
 ### Credits
