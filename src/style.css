@@ -141,3 +141,4 @@ button:disabled { opacity: 0.45; cursor: default; }
 .band option { background: var(--table); }
 .credit { color: var(--soft); font-size: 0.85rem; }
 .credit a { color: var(--ink); }
+.tabs .brand { font-weight: 780; letter-spacing: -0.02em; margin-right: auto; align-self: center; padding-bottom: 0.2rem; }

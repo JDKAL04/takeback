@@ -168,6 +168,7 @@ export function App() {
 
   const tabs = (
     <nav className="tabs" aria-label="Sections">
+      <span className="brand">Takeback</span>
       {TABS.map(([id, label]) => (
         <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => {
           setPuzzle(null);

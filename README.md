@@ -1,4 +1,4 @@
-# Chess
+# Takeback
 
 Play chess against the computer in your browser, at five strengths. The rules, the computer player and the pieces were made from scratch for this game.
 
