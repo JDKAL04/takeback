@@ -108,6 +108,17 @@ describe('the database', () => {
     await expect(as(null, 'select * from progress')).rejects.toThrow(/permission denied/);
   });
 
+  it('shows each player only their own username, and lets nobody but the server change it or the email', async () => {
+    await db.exec(`insert into profiles (user_id, username, pending_code) values ('${ANN}', 'ann', 'secret'), ('${BEN}', 'ben', null)`);
+    expect((await as(ANN, 'select username, recovery_email from profiles')).rows).toEqual([{ username: 'ann', recovery_email: null }]);
+    await expect(as(ANN, 'select pending_code from profiles')).rejects.toThrow(/permission denied/);
+    await expect(as(ANN, `update profiles set recovery_email = 'ann@example.com'`)).rejects.toThrow(/permission denied/);
+    await expect(as(ANN, `update profiles set username = 'admin'`)).rejects.toThrow(/permission denied/);
+    await expect(as(ANN, `insert into profiles (user_id, username) values ('${ANN}', 'two')`)).rejects.toThrow(/permission denied/);
+    await expect(as(ANN, 'select * from attempts')).rejects.toThrow(/permission denied/);
+    await expect(as(null, 'select username from profiles')).rejects.toThrow(/permission denied/);
+  });
+
   it('limits how many games one player can keep', async () => {
     await as(BEN, `insert into games (id, side, level, moves, result, updated) select gen_random_uuid(), 0, 'casual', '', '*', now() from generate_series(1, 499)`);
     await expect(save(BEN, 'e2e4', '2026-01-01', '22222222-2222-4222-8222-222222222222')).rejects.toThrow(/too many/);
