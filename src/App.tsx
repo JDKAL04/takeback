@@ -20,8 +20,10 @@ import { playCalmPlaylist, saveSettings, useSoundSettings } from './run/sound.ts
 
 type Tab = 'play' | 'puzzles' | 'learn' | 'run' | 'credits';
 const HASH: Record<Tab, string> = { play: 'play', puzzles: 'puzzles', learn: 'learn', run: 'roguelite', credits: 'credits' };
-const tabFromHash = (): Tab => (Object.keys(HASH) as Tab[]).find((t) => `#${HASH[t]}` === location.hash) ?? 'play';
-const TABS: [Tab, string][] = [['play', 'Play'], ['puzzles', 'Puzzles'], ['learn', 'Learn'], ['run', 'Roguelite']];
+/** The roguelite is the main mode: it is what the site opens on. Plain chess is at #play. */
+const HOME: Tab = 'run';
+const tabFromHash = (): Tab => (Object.keys(HASH) as Tab[]).find((t) => `#${HASH[t]}` === location.hash) ?? HOME;
+const TABS: [Tab, string][] = [['run', 'Roguelite'], ['play', 'Play'], ['puzzles', 'Puzzles'], ['learn', 'Learn']];
 
 interface Game {
   id: string;
@@ -110,7 +112,7 @@ export function App() {
     return () => window.removeEventListener('hashchange', follow);
   }, []);
   useEffect(() => {
-    const hash = tab === 'play' ? '' : `#${HASH[tab]}`;
+    const hash = tab === HOME ? '' : `#${HASH[tab]}`;
     if (location.hash !== hash) history.pushState(null, '', hash || location.pathname);
   }, [tab]);
   const [problems, setProblems] = useState<Problem[] | null>(null);
