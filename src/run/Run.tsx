@@ -350,9 +350,14 @@ function Before({ run, onFight, onQuit }: { run: Run; onFight: () => void; onQui
           <p className="eyebrow">Boss</p>
           <h2>{fight.boss.name}</h2>
           <p>{fight.boss.about}</p>
+          <p className="soft">Its personality: <b>{STYLES[fight.style].name}</b>. {STYLES[fight.style].about} How to beat it: {STYLES[fight.style].tip}</p>
         </div>
       ) : (
-        <p className="foe">Level {run.level}. The computer's personality: <b>{STYLES[fight.style].name}</b>. {STYLES[fight.style].about}</p>
+        <div className="foe">
+          <p>Level {run.level}. The computer's personality: <b>{STYLES[fight.style].name}</b>.</p>
+          <p>{STYLES[fight.style].about}</p>
+          <p className="soft">How to beat it: {STYLES[fight.style].tip}</p>
+        </div>
       )}
       <div className="sides">
         <Army kinds={run.army} label="Your army" />
@@ -423,7 +428,7 @@ function FightView({ run, moves, tabs, meta, onMoves, onDone }: {
         <section className="fight-rules">
           <h2>This fight</h2>
           <ul className="rules">{rulesFor(fight, run).map((rule) => <li key={rule}>{rule}</li>)}</ul>
-          {!fight.boss && <p className="soft">{STYLES[fight.style].name}: {STYLES[fight.style].about}</p>}
+          <p className="soft"><b>{STYLES[fight.style].name}.</b> {STYLES[fight.style].about} How to beat it: {STYLES[fight.style].tip}</p>
         </section>
       </section>
     </main>

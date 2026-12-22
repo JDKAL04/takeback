@@ -219,7 +219,8 @@ export function App() {
           {tabs}
           <h1 aria-live="polite">{headline(game, now, ended, myTurn)}</h1>
           <p className="versus">
-            You play {side === WHITE ? 'white' : 'black'}. The computer plays at {LEVELS[level].name.toLowerCase()} level ({LEVELS[level].rating}){style !== 'plain' && <>, and is {STYLES[style].name.toLowerCase()}: {STYLES[style].about.charAt(0).toLowerCase() + STYLES[style].about.slice(1)}</>}{style === 'plain' && '.'}
+            You play {side === WHITE ? 'white' : 'black'}. The computer plays at {LEVELS[level].name.toLowerCase()} level ({LEVELS[level].rating}).
+            {style !== 'plain' && <> Its personality: <b>{STYLES[style].name}</b>. {STYLES[style].about}</>}
             {mirror && ` It thinks as long as you took for your last move${spent.current ? ` (${(mirrorTime / 1000).toFixed(1)} s)` : ''}, so it plays stronger than its level when you think long.`}
           </p>
           <Record saves={saves} game={game} />
@@ -325,7 +326,7 @@ function NewGame({ level, style, mirror, onStart }: { level: Level; style: Style
         </select>
       </label>
       <label className="switch wide"><input type="checkbox" checked={mirrored} onChange={(e) => setMirrored(e.target.checked)} /> The computer takes as long as you did</label>
-      <p className="hint">{STYLES[manner].about}</p>
+      <p className="hint">{STYLES[manner].about}{manner !== 'plain' && ` How to beat it: ${STYLES[manner].tip}`}</p>
       <button type="submit" className="main">Start</button>
     </form>
   );

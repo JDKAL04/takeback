@@ -17,16 +17,16 @@ export type Level = keyof typeof LEVELS;
 
 /** How the computer plays, on top of how strong it is. */
 export const STYLES = {
-  plain: { name: 'Plain', about: 'Plays the way its level says.' },
-  knights: { name: 'Knight lover', about: 'Rates knights above bishops, so it swaps its bishops off and keeps its knights.' },
-  stubborn: { name: 'Stubborn', about: 'Won\'t trade pieces while it is behind. You have to break through.' },
-  uncastled: { name: 'Never castles', about: 'Leaves its king where it started.' },
-  moody: { name: 'Moody', about: 'Plays at once when it is winning, and takes much longer when it is losing.' },
-  storm: { name: 'Pawn storm', about: 'Pushes its pawns at you, row after row.' },
-  hunter: { name: 'Hunter', about: 'Brings its pieces close to your king and keeps them there.' },
-  greedy: { name: 'Greedy', about: 'Takes whatever it can, and hates giving anything back.' },
-  cautious: { name: 'Cautious', about: 'Keeps its king wrapped in pawns before it does anything else.' },
-  walker: { name: 'King walker', about: 'Marches its own king up the board as if it were a queen.' },
+  plain: { name: 'Plain', about: 'Plays the way its level says, with no habits of its own.', tip: 'Just play good chess.' },
+  knights: { name: 'Knight lover', about: 'Rates knights above bishops, so it swaps its bishops off and keeps its knights.', tip: 'Knights are weak in open positions. Trade pawns off to open the board, and keep your bishops.' },
+  stubborn: { name: 'Stubborn', about: 'Won\'t trade pieces while it is behind. It keeps everything on the board and makes you break through.', tip: 'Being ahead is not enough: make threats, and win more pieces until it has no defence left.' },
+  uncastled: { name: 'Never castles', about: 'Leaves its king in the middle where it started, instead of tucking it away in a corner.', tip: 'A king in the middle is easy to attack. Open the centre and go for it early.' },
+  moody: { name: 'Moody', about: 'Plays at once when it is winning, and thinks much longer, and better, when it is losing.', tip: 'Get ahead early, while it is still playing fast.' },
+  storm: { name: 'Pawn storm', about: 'A pawn storm is a wave of pawns pushed forward together. This computer keeps pushing its pawns towards you, row after row, to crowd your pieces and make a new queen.', tip: 'Pawns can\'t move backwards. Block the front pawns with your pieces, and take the ones that run ahead of the others.' },
+  hunter: { name: 'Hunter', about: 'Brings its pieces as close to your king as it can and keeps them there, looking for a mate.', tip: 'Keep pieces next to your king to guard it, and trade off its attackers when you can.' },
+  greedy: { name: 'Greedy', about: 'Takes whatever it can, and hates giving anything back.', tip: 'Offer it a pawn that is poisoned: one that, once taken, lets you win something bigger.' },
+  cautious: { name: 'Cautious', about: 'Keeps its king wrapped in pawns before it does anything else, so it is slow to attack.', tip: 'Use the time it spends hiding: bring all your pieces out and take the middle of the board.' },
+  walker: { name: 'King walker', about: 'Marches its own king up the board and uses it as a fighting piece.', tip: 'A king out in the open can be checkmated. Keep your queen and rooks ready to trap it.' },
 } as const;
 export type Style = keyof typeof STYLES;
 
