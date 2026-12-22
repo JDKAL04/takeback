@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { RunAccount } from '../Account.tsx';
 import { Board } from '../Board.tsx';
+import { NowPlaying } from '../NowPlaying.tsx';
 import { PieceSkins } from '../PieceSkins.tsx';
 import { hasAccounts, pullProgress, pushProgress, watchAccount } from '../cloud.ts';
 import { askRunMove } from '../computer.ts';
@@ -388,7 +389,7 @@ export function RunTab({ tabs, dark }: { tabs: ReactNode; dark: boolean }) {
   return (
     <div className={`run skin-${home || !run ? 0 : chapterIndex}`} style={style}>
       <PieceSkins />
-      <header className="run-head">{tabs}</header>
+      <header className="run-head">{tabs}<NowPlaying /></header>
       {fighting && run && !home ? screen : <main className="run-stage">{screen}</main>}
     </div>
   );
@@ -455,7 +456,7 @@ function Home({ meta, run, summary, choice, onChoose, difficulty, onDifficulty, 
       )}
       {run ? (
         <div className="continue">
-          <p>You have a run on {DIFFICULTIES[run.difficulty].name} at level {run.level}, with {run.hearts} {run.hearts === 1 ? 'heart' : 'hearts'} and {run.coins} coins.</p>
+          <p>You have a run on {DIFFICULTIES[run.difficulty].name} at level {run.level}, with {run.hearts} {run.hearts === 1 ? 'heart' : 'hearts'} and {run.coins} {run.coins === 1 ? 'coin' : 'coins'}.</p>
           <div className="row">
             <button type="button" className="go" onClick={onContinue}>Continue the run</button>
             <button type="button" className={sure ? 'quiet sure' : 'quiet'} onBlur={() => setSure(false)} onClick={() => (sure ? onAbandon() : setSure(true))}>

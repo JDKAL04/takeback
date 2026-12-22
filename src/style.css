@@ -140,7 +140,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 [data-contrast] .piece.black .shape { stroke-width: 4; }
 
 /* --- Tabs, lessons and practice --- */
-.tabs { display: flex; gap: 0.25rem; border-bottom: 1.5px solid var(--line); }
+.tabs { display: flex; flex-wrap: wrap; gap: 0 0.25rem; border-bottom: 1.5px solid var(--line); }
 .tabs button { border: 0; border-radius: 0; padding: 0.45rem 0.9rem; color: var(--soft); font-weight: 650; margin-bottom: -1.5px; border-bottom: 3px solid transparent; }
 .tabs [aria-current] { color: var(--ink); border-bottom-color: var(--mark); }
 .step { background: var(--table-deep); border-radius: 6px; padding: 0.7rem 0.9rem; }
@@ -303,7 +303,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .run-head { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem 1.5rem; max-width: 1060px; margin: 0 auto; padding: 1rem clamp(1rem, 4vw, 2.5rem) 0; }
 .run-head .tabs { flex: 1; min-width: min(100%, 26rem); }
 .sound-settings { display: flex; gap: 0.2rem; align-self: center; }
-.tabs .mute { font-size: 0.92rem; font-weight: 500; padding-inline: 0.4rem; }
+.tabs .mute { white-space: nowrap; font-size: 0.92rem; font-weight: 500; padding-inline: 0.4rem; }
 .run .switch { color: var(--soft); font-size: 0.92rem; }
 .run .switch input { accent-color: var(--accent); }
 .run-stage { padding-top: clamp(1rem, 3vh, 2rem); }
@@ -385,8 +385,8 @@ button:disabled { opacity: 0.45; cursor: default; }
   .run-head { gap: 0.2rem 1rem; padding-top: 0.6rem; }
 
 }
-.run .mute { border-radius: 999px; padding: 0.3rem 0.85rem; font-size: 0.88rem; }
-.run .mute[aria-pressed='true'] { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.run .tabs .mute { border-radius: 0; border-color: transparent; }
+.run .tabs .mute[aria-pressed='true'] { color: var(--ink); }
 
 /* --- Light mode (dark is the default) --- */
 [data-theme='light'] {
@@ -510,3 +510,20 @@ button:disabled { opacity: 0.45; cursor: default; }
 .power-dot { flex: none; width: 0.75rem; height: 0.75rem; border-radius: 50%; background: var(--mark); box-shadow: 0 0 0 2px var(--table, transparent); }
 /* Keyboard shortcuts named on their buttons. */
 kbd { font-family: 'JetBrains Mono Variable', monospace; font-size: 0.72em; padding: 0.05em 0.35em; margin-left: 0.35em; border: 1px solid var(--line); border-radius: 4px; color: var(--soft); }
+/* Now playing: its own row under the tabs. The title and composer run across a fixed window, and stop on hover or focus. */
+.now-playing { flex-basis: 100%; max-width: calc(var(--board) + 28rem); margin-inline: auto !important; display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; margin: 0; padding: 0.15rem 0 0.35rem; font-size: 0.82rem; }
+.now-playing .eyebrow { margin: 0; white-space: nowrap; }
+.now-playing a { display: block; width: min(18rem, 60vw); overflow: hidden; color: var(--ink); text-decoration: none; white-space: nowrap;
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.now-playing a:hover, .now-playing a:focus-visible { text-decoration: underline; text-underline-offset: 0.2em; }
+.ticker { display: inline-flex; }
+.ticker span { padding-right: 3rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .ticker { animation: ticker 14s linear infinite; }
+  .now-playing a:hover .ticker, .now-playing a:focus-visible .ticker { animation-play-state: paused; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticker span + span { display: none; }
+  .ticker span { padding-right: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+@keyframes ticker { to { transform: translateX(-50%); } }

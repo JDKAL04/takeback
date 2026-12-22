@@ -15,6 +15,7 @@ const Practice = lazy(() => import('./Practice.tsx').then((m) => ({ default: m.P
 const Learn = lazy(() => import('./learn/Learn.tsx').then((m) => ({ default: m.Learn })));
 const RunTab = lazy(() => import('./run/Run.tsx').then((m) => ({ default: m.RunTab })));
 const Credits = lazy(() => import('./Credits.tsx').then((m) => ({ default: m.Credits })));
+import { NowPlaying } from './NowPlaying.tsx';
 import { playCalmPlaylist, saveSettings, useSoundSettings } from './run/sound.ts';
 
 type Tab = 'play' | 'puzzles' | 'learn' | 'run' | 'credits';
@@ -239,7 +240,7 @@ export function App() {
     </nav>
   );
   // One header for every section, above the board, so on a phone it is the first thing on the page.
-  const page = (content: ReactNode) => <div className="app"><header className="site-head">{tabs}</header><Suspense fallback={<main />}>{content}</Suspense></div>;
+  const page = (content: ReactNode) => <div className="app"><header className="site-head">{tabs}<NowPlaying /></header><Suspense fallback={<main />}>{content}</Suspense></div>;
 
   if (tab === 'credits') return page(<Credits />);
   if (tab === 'run') return <div className="app"><Suspense fallback={<header className="site-head">{tabs}</header>}><RunTab tabs={tabs} dark={dark} /></Suspense></div>;

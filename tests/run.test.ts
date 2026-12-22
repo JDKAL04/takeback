@@ -84,6 +84,13 @@ describe('the run', () => {
     expect(starsFor({ ...run, level: 11, bosses: 1 })).toBe(3 + 2);
   });
 
+  it('every music file has a title, a composer and its page, for the now-playing line', async () => {
+    const { readdirSync } = await import('node:fs');
+    const { SONGS } = await import('../src/run/sound.ts');
+    const files = [...readdirSync('public/music').filter((f) => f.includes('.')), ...readdirSync('public/music/lofi')];
+    for (const f of files) expect(SONGS[f]?.page, f).toMatch(/^https:\/\/opengameart\.org\/content\//);
+  });
+
   it('an old save with one pot of stars keeps them on the difficulty it was played on most', () => {
     const old = readMeta({ stars: 9, upgrades: { pawn: 1 }, stats: { ...newMeta().stats, runsBy: [1, 4, 0, 0, 0] } } as never);
     expect(old.stars).toEqual([0, 9, 0, 0, 0]);

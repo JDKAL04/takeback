@@ -111,6 +111,41 @@ function hiss(at: number, length: number, bus: GainNode, level: number) {
 
 let playing = '';
 
+/** Every music file's title, composer and OpenGameArt page, for the "now playing" line and the credits. */
+export interface Song { title: string; artist: string; page: string }
+const OGA = 'https://opengameart.org/content/';
+export const SONGS: Record<string, Song> = {
+  'home.ogg': { title: 'Chiptune Adventures', artist: 'Juhani Junkala', page: `${OGA}4-chiptunes-adventure` },
+  'shop.ogg': { title: 'Chiptune Adventures', artist: 'Juhani Junkala', page: `${OGA}4-chiptunes-adventure` },
+  'lofi-hip-hop-loop.ogg': { title: 'Lofi Hip Hop Loop', artist: 'omfgdude', page: `${OGA}lofi-hip-hop-loop` },
+  'lofi-again.ogg': { title: 'Lofi again', artist: 'omfgdude', page: `${OGA}lofi-again` },
+  'lofi-hip-hop.ogg': { title: 'lofi hip hop', artist: 'omfgdude', page: `${OGA}lofi-hip-hop` },
+  'chill-lofi-inspired-loop.ogg': { title: 'Chill lofi inspired', artist: 'omfgdude, loop by qubodup', page: `${OGA}chill-lofi-inspired-loop-edit` },
+  'samurai-champloo-loop.mp3': { title: 'Samurai Champloo Inspired Loop', artist: 'omfgdude', page: `${OGA}samurai-champloo-insipired-loop` },
+  'a-cup-of-tea.mp3': { title: 'A cup of tea', artist: 'TAD', page: `${OGA}lofi-compilation` },
+  'cat-caffe.mp3': { title: 'Cat caffe', artist: 'TAD', page: `${OGA}lofi-compilation` },
+  'rainy-forest.mp3': { title: 'Rainy Forest', artist: 'TAD', page: `${OGA}lofi-compilation` },
+  'since-2-am.mp3': { title: 'Since 2 A.M.', artist: 'TAD', page: `${OGA}since-2-am` },
+  'funky-hip-hop-lofi-jam.ogg': { title: 'Funky Hip Hop Lofi Jam', artist: 'omfgdude', page: `${OGA}funky-hip-hop-lofi-jam` },
+  'midnight-cruiser.mp3': { title: 'Midnight Cruiser', artist: 'Zane Little Music', page: `${OGA}midnight-cruiser` },
+  'old-broken-radio.mp3': { title: 'Old Broken Radio', artist: 'Gichco', page: `${OGA}lo-fi-chiptune-glitch-dnb` },
+};
+
+/** The song that is audibly playing right now, as React state for the "now playing" line. */
+let nowPlaying: Song | null = null;
+const songListeners = new Set<() => void>();
+function setNowPlaying(song: Song | null) {
+  if (song === nowPlaying) return;
+  nowPlaying = song;
+  songListeners.forEach((tell) => tell());
+}
+export function useNowPlaying() {
+  return useSyncExternalStore((tell) => {
+    songListeners.add(tell);
+    return () => songListeners.delete(tell);
+  }, () => nowPlaying, () => null);
+}
+
 /** CC0 lofi from OpenGameArt (see the credits). Ordinary fights get calm ones; bosses get faster, harder ones. */
 const CALM = [
   'lofi-hip-hop-loop.ogg', 'lofi-again.ogg', 'a-cup-of-tea.mp3', 'chill-lofi-inspired-loop.ogg', 'cat-caffe.mp3',
@@ -159,7 +194,9 @@ export function playTrack(src: string, next?: (index: number) => string, key = s
     audioTrack.onended = () => {
       if (track === audioTrack && next) start(next(++index));
     };
-    void audioTrack.play().catch(() => undefined);
+    void audioTrack.play().then(() => {
+      if (track === audioTrack) setNowPlaying(SONGS[file.split('/').pop() ?? ''] ?? null);
+    }, () => undefined);
     let v = 0;
     const fade = setInterval(() => {
       if (track !== audioTrack) return clearInterval(fade);
@@ -191,6 +228,7 @@ function duck(length: number) {
 export function stopMusic(quick = false) {
   playing = '';
   waiting = null;
+  setNowPlaying(null);
   if (track) {
     const old = track;
     track = undefined;
