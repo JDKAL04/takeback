@@ -5,6 +5,7 @@ create table public.games (
   side smallint not null check (side in (0, 1)),
   level text not null check (char_length(level) between 1 and 20),
   style text not null default 'plain' check (char_length(style) between 1 and 20),
+  mirror boolean not null default false,
   moves text not null check (char_length(moves) <= 6000 and moves ~ '^([a-h][1-8][a-h][1-8][nbrq]?( |$))*$'),
   result text not null check (result in ('1-0', '0-1', '1/2-1/2', '*')),
   updated timestamptz not null,

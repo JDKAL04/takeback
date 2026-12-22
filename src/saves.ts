@@ -14,6 +14,8 @@ export interface SavedGame {
   /** 1-0, 0-1, 1/2-1/2, or * while it is being played. */
   result: string;
   updated: string;
+  /** The computer thought as long as the person did. Missing in older games. */
+  mirror?: boolean;
   /** How often the person took a move back. */
   takebacks?: number;
   /** Kept as a mark, so that a game deleted here is also deleted elsewhere. */
@@ -43,6 +45,7 @@ export function isSavedGame(value: unknown): value is SavedGame {
     && Object.hasOwn(LEVELS, game.level) && typeof game.moves === 'string' && ['1-0', '0-1', '1/2-1/2', '*'].includes(game.result)
     && !Number.isNaN(Date.parse(game.updated))
     && (game.style === undefined || Object.hasOwn(STYLES, game.style))
+    && (game.mirror === undefined || typeof game.mirror === 'boolean')
     && (game.takebacks === undefined || (Number.isInteger(game.takebacks) && game.takebacks >= 0));
 }
 

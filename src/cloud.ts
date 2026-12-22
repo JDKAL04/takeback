@@ -40,15 +40,15 @@ export async function logOut() {
 
 /** All games in the account. */
 export async function pull(): Promise<SavedGame[]> {
-  const { data, error } = await (await connect()).from('games').select('id, side, level, style, moves, result, updated, takebacks, deleted');
+  const { data, error } = await (await connect()).from('games').select('id, side, level, style, mirror, moves, result, updated, takebacks, deleted');
   if (error) throw error;
   return (data as unknown[]).filter(isSavedGame).filter((game) => readMoves(game.moves));
 }
 
 export async function push(games: SavedGame[]) {
   if (!games.length) return;
-  const rows = games.map(({ id, side, level, style, moves, result, updated, takebacks, deleted }) =>
-    ({ id, side, level, style: style ?? 'plain', moves, result, updated, takebacks: takebacks ?? 0, deleted: deleted ?? false }));
+  const rows = games.map(({ id, side, level, style, mirror, moves, result, updated, takebacks, deleted }) =>
+    ({ id, side, level, style: style ?? 'plain', mirror: mirror ?? false, moves, result, updated, takebacks: takebacks ?? 0, deleted: deleted ?? false }));
   const { error } = await (await connect()).from('games').upsert(rows, { onConflict: 'user_id,id' });
   if (error) throw error;
 }
