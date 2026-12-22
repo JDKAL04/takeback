@@ -74,7 +74,7 @@ export async function pullProgress<T>(): Promise<T | null> {
   return (data?.data as T | undefined) ?? null;
 }
 
-export async function pushProgress(data: { updated: string }) {
+export async function pushProgress(data: { updated: string; [more: string]: unknown }) {
   const { error } = await (await connect()).from('progress').upsert({ data, updated: data.updated }, { onConflict: 'user_id' });
   if (error) throw error;
 }

@@ -10,7 +10,7 @@
   --mark: #ffe27a;
   --white: #fff8ee;
   --black: #221c2e;
-  --board: min(100vw, 100dvh - 4rem, 860px);
+  --board: min(100vw, 100dvh - 7rem, 860px);
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--table); color: var(--ink); font: 400 1.0625rem/1.5 'Bricolage Grotesque Variable', system-ui, sans-serif; }
@@ -18,7 +18,7 @@ h1, h2, p, ol, ul { margin: 0; padding: 0; }
 ol, ul { list-style: none; }
 :focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
 
-main { display: grid; grid-template-columns: var(--board) minmax(18rem, 24rem); gap: clamp(1.5rem, 4vw, 4rem); justify-content: center; padding: 2rem clamp(1rem, 3vw, 3rem); min-height: 100dvh; }
+main { display: grid; grid-template-columns: var(--board) minmax(18rem, 24rem); gap: clamp(1.5rem, 4vw, 4rem); justify-content: center; padding: 1.2rem clamp(1rem, 3vw, 3rem) 2rem; min-height: calc(100dvh - 4rem); }
 
 /* --- Board --- */
 .board { position: relative; width: 100%; aspect-ratio: 1; display: grid; grid-template: repeat(var(--size, 8), 1fr) / repeat(var(--size, 8), 1fr); align-self: start; user-select: none; -webkit-user-select: none; touch-action: none; }
@@ -55,7 +55,7 @@ main { display: grid; grid-template-columns: var(--board) minmax(18rem, 24rem); 
 .promote button { padding: 0.5rem 0.25rem; min-width: 0; background: var(--light); color: var(--black); border-color: var(--light); font-size: 0.9rem; }
 
 /* --- Side --- */
-.side { display: flex; flex-direction: column; gap: 1.1rem; min-width: 0; max-height: calc(100dvh - 4rem); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding: 0 0.4rem 0 0.2rem; }
+.side { display: flex; flex-direction: column; gap: 1.1rem; min-width: 0; max-height: calc(100dvh - 7rem); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding: 0 0.4rem 0 0.2rem; }
 h1 { font-size: clamp(2.4rem, 4.6vw, 3.9rem); font-weight: 780; line-height: 0.98; letter-spacing: -0.035em; min-height: 1.96em; text-wrap: balance; }
 h2 { font-size: 1.15rem; font-weight: 700; }
 .versus { color: var(--soft); }
@@ -95,7 +95,10 @@ button:disabled { opacity: 0.45; cursor: default; }
 .plain { border-color: transparent; padding-inline: 0; text-decoration: underline; text-underline-offset: 0.2em; }
 
 @media (max-width: 900px), (max-aspect-ratio: 1/1) {
-  :root { --board: min(100vw, 100dvh - 11rem, 760px); }
+  :root { --board: min(100vw, 100dvh - 14rem, 760px); }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tabs button { padding-inline: 0.6rem; white-space: nowrap; }
+  .tabs .brand { display: none; }
   main { grid-template-columns: minmax(0, var(--board)); padding: 0 0 2rem; gap: 1rem; }
   .side { padding-inline: 1rem; max-height: none; overflow: visible; }
   h1 { min-height: 0; font-size: 2.4rem; }
@@ -277,3 +280,92 @@ button:disabled { opacity: 0.45; cursor: default; }
 .fight-rules .rules { font-size: 0.95rem; }
 .run .account input { color: var(--ink); background: var(--panel); border-color: var(--line); }
 .run .account p { color: var(--soft); }
+
+/* --- Roguelike: home, stats, sound, bosses --- */
+.run-head { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem 1.5rem; max-width: 1060px; margin: 0 auto; padding: 1rem clamp(1rem, 4vw, 2.5rem) 0; }
+.run-head .tabs { flex: 1; min-width: min(100%, 26rem); }
+.sound-settings { display: flex; gap: 1rem; padding-bottom: 0.5rem; }
+.run .switch { color: var(--soft); font-size: 0.92rem; }
+.run .switch input { accent-color: var(--accent); }
+.run-stage { padding-top: clamp(1rem, 3vh, 2rem); }
+.run > main:not(.run-stage) { min-height: auto; }
+.last-run, .continue { background: var(--panel); border-radius: 28px; padding: 1.2rem 1.4rem; display: grid; gap: 0.6rem; }
+.last-run { box-shadow: inset 0 0 0 2px var(--accent); }
+.last-run h2 { font-size: clamp(1.4rem, 3vw, 2rem); letter-spacing: -0.02em; }
+.continue p { font-size: 1.15rem; }
+.run .sure { background: var(--ink); color: var(--ground); }
+.stats { display: grid; gap: 0.8rem; }
+.stats h2 { font-size: 1.5rem; letter-spacing: -0.02em; }
+.stat-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; align-items: start; }
+.stats table { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: 20px; overflow: hidden; }
+.stats th, .stats td { padding: 0.55rem 0.9rem; text-align: left; font-weight: 500; }
+.stats thead th { font-family: 'JetBrains Mono Variable', monospace; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); }
+.stats td { font-family: 'JetBrains Mono Variable', monospace; font-variant-numeric: tabular-nums; text-align: right; }
+.stats tbody tr + tr { border-top: 1px solid var(--line); }
+
+.boss-intro { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; pointer-events: none; background: color-mix(in oklab, var(--ground) 70%, transparent); opacity: 0; }
+.boss-intro span { font-size: clamp(3rem, 11vw, 8.5rem); font-weight: 800; letter-spacing: -0.05em; line-height: 0.9; text-align: center; color: var(--accent); padding: 0 1rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .boss-intro { animation: intro 2.4s var(--curve) forwards; }
+  .boss-intro span { animation: intro-name 2.4s var(--curve) forwards; }
+
+  /* Each boss arrives in its own way, on the card before the fight and on the board when it starts. */
+  .boss-card.boss-rank h2 { animation: march-in 900ms steps(5, end) both 250ms; }
+  .boss-card.boss-stable h2 { animation: gallop-in 900ms var(--spring) both 250ms; }
+  .boss-card.boss-fianchetto h2 { animation: diagonal-in 800ms var(--curve) both 250ms; }
+  .boss-card.boss-castellan h2 { animation: wall-in 700ms var(--spring) both 250ms; transform-origin: bottom; }
+  .boss-card.boss-amazon h2 { animation: bloom-in 900ms var(--spring) both 250ms; }
+  .boss-card.boss-walking h2 { animation: heavy-in 1.4s var(--curve) both 250ms; }
+
+  .entering.boss-rank .holder { animation: march 650ms var(--curve) both; animation-delay: calc(var(--r, 0) * 140ms + 1.6s); }
+  .entering.boss-stable .holder { animation: gallop 700ms var(--spring) both; animation-delay: calc(var(--c, 0) * 80ms + 1.6s); }
+  .entering.boss-fianchetto .holder { animation: diagonal 700ms var(--curve) both; animation-delay: calc(var(--n, 0) * 55ms + 1.6s); }
+  .entering.boss-castellan .holder { animation: rise 550ms var(--spring) both; transform-origin: bottom; animation-delay: calc((7 - var(--r, 0)) * 110ms + 1.6s); }
+  .entering.boss-amazon .holder { animation: bloom 800ms var(--spring) both; animation-delay: calc(var(--n, 0) * 40ms + 1.6s); }
+  .entering.boss-walking .holder { animation: heavy 900ms var(--curve) both; animation-delay: calc(var(--n, 0) * 30ms + 1.6s); }
+  .entering.boss-walking .board { animation: quake 500ms ease-out 2.3s; }
+}
+@keyframes intro { 0% { opacity: 0; } 15%, 70% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+@keyframes intro-name { 0% { transform: scale(1.25); letter-spacing: 0.04em; } 30% { transform: scale(1); letter-spacing: -0.05em; } 100% { transform: scale(0.96); } }
+@keyframes march-in { from { opacity: 0; transform: translateY(-1.2em); } }
+@keyframes gallop-in { 0% { opacity: 0; transform: translate(-1.5em, -1em) rotate(-6deg); } 60% { transform: translate(0, -0.3em) rotate(2deg); } }
+@keyframes diagonal-in { from { opacity: 0; transform: translate(-1.5em, 1.5em); } }
+@keyframes wall-in { from { opacity: 0; transform: scaleY(0); } }
+@keyframes bloom-in { from { opacity: 0; transform: scale(0.2) rotate(-25deg); } }
+@keyframes heavy-in { 0% { opacity: 0; transform: scale(1.4); } 70% { opacity: 1; transform: scale(0.98); } 80% { transform: translateX(-4px); } 90% { transform: translateX(4px); } }
+@keyframes march { from { opacity: 0; transform: translateY(-70%); } }
+@keyframes gallop { 0% { opacity: 0; transform: translate(-80%, -150%) scale(0.6); } 60% { opacity: 1; transform: translate(0, -25%); } }
+@keyframes diagonal { from { opacity: 0; transform: translate(-60%, 60%) rotate(-30deg); } }
+@keyframes rise { from { opacity: 0; transform: scaleY(0); } }
+@keyframes bloom { from { opacity: 0; transform: scale(0) rotate(-140deg); } }
+@keyframes heavy { from { opacity: 0; transform: scale(1.8); } }
+@keyframes quake { 20% { transform: translate(-6px, 2px); } 40% { transform: translate(5px, -2px); } 60% { transform: translate(-3px, 1px); } 80% { transform: translate(2px, 0); } }
+
+/* --- Header, the same on every section --- */
+.site-head { padding: 0.9rem clamp(1rem, 3vw, 3rem) 0; }
+.site-head .tabs { max-width: calc(var(--board) + 28rem); margin: 0 auto; }
+.tabs .source { align-self: center; margin-left: 0.4rem; padding: 0.45rem 0.2rem; color: var(--soft); font-size: 0.92rem; text-underline-offset: 0.2em; white-space: nowrap; }
+.tabs .source:hover { color: var(--ink); }
+@media (max-width: 600px) { .tabs .long { display: none; } }
+.tabs button.source { border: 0; padding: 0.45rem 0.2rem; text-decoration: underline; text-underline-offset: 0.2em; font-weight: 500; }
+.credits-page { display: block; max-width: 760px; margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 2rem) 4rem; min-height: auto; }
+.credits { display: grid; gap: 1.6rem; }
+.credits h1 { min-height: 0; }
+.credit-lead { display: grid; gap: 0.4rem; border-left: 3px solid var(--mark); padding-left: 1rem; }
+.credit-lead .eyebrow { font-family: 'JetBrains Mono Variable', monospace; font-size: 0.75rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--soft); }
+.maker { font-size: clamp(2rem, 6vw, 3.2rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+.credits a { color: var(--ink); text-underline-offset: 0.2em; }
+.credits dl { display: grid; grid-template-columns: minmax(6rem, 9rem) 1fr; gap: 0.9rem 1.4rem; margin: 0; }
+.credits dt { font-weight: 700; }
+.credits dd { margin: 0; color: var(--soft); line-height: 1.55; }
+@media (max-width: 600px) { .credits dl { grid-template-columns: 1fr; gap: 0.2rem; } .credits dd { margin-bottom: 0.8rem; } }
+/* A long side panel scrolls; its parts must never be squashed into each other to fit. */
+.side > * { flex-shrink: 0; }
+@media (max-width: 900px), (max-aspect-ratio: 1/1) {
+  .run .tabs { flex-wrap: nowrap; }
+  .run-head { gap: 0.2rem 1rem; padding-top: 0.6rem; }
+  .sound-settings { padding-bottom: 0.2rem; }
+}
+.run .mute { border-radius: 999px; padding: 0.3rem 0.85rem; font-size: 0.88rem; }
+.run .mute[aria-pressed='true'] { background: var(--ink); color: var(--ground); border-color: var(--ink); }

@@ -5,12 +5,14 @@ import { Board } from '../Board.tsx';
 import { hasAccounts, pullProgress, pushProgress, watchAccount } from '../cloud.ts';
 import { askRunMove } from '../computer.ts';
 import { STYLES } from '../engine/player.ts';
-import { KING, WHITE, type Move } from '../engine/position.ts';
+import { BLACK, KING, WHITE, type Move, type Position } from '../engine/position.ts';
 import { Piece } from '../pieces.tsx';
 import {
-  BOSSES, CHAPTERS, DIFFICULTIES, FINAL, NAMES, POWER_TEXT, UPGRADES, afterFight, buy, buyUpgrade, chapterOf, fightFor, fightOver,
-  isBoss, newMeta, newRun, owned, positionFor, reroll, rerollPrice, reward, room, starsFor, survivors, type Fight, type Meta, type Run,
+  BOSSES, CHAPTERS, DIFFICULTIES, FINAL, NAMES, POWER_TEXT, UPGRADES, afterFight, buy, buyUpgrade, chapterOf, countFight, countRun,
+  fightFor, fightOver, isBoss, newRun, owned, positionFor, readMeta, reroll, rerollPrice, reward, room, starsFor, survivors,
+  type Fight, type FightRecord, type Meta, type Run,
 } from './run.ts';
+import { loadSettings, play, playFightMusic, playTrack, saveSettings, stopMusic, type SoundSettings } from './sound.ts';
 
 const kinds = (powers: number) => [1, 2, 3, 4, 5, 6].filter((k) => powers & (1 << k));
 
@@ -30,11 +32,16 @@ function rulesFor(fight: Fight, run: Run): string[] {
   ];
 }
 
+/** CC0 chiptunes by Juhani Junkala, from OpenGameArt (see the credits). */
+const TRACKS = { home: '/music/home.ogg', shop: '/music/shop.ogg' };
 const RUN = 'chess.run';
 const META = 'chess.meta';
+const STAMP = 'chess.runStamp';
 const NONE: Move[] = [];
 
 interface Saved { run: Run; moves: Move[] }
+/** What the account keeps: one copy of everything, with the time of the last change. */
+interface Synced { meta: Meta; saved: Saved | null; updated: string }
 function load<T>(key: string): T | null {
   try {
     return JSON.parse(localStorage.getItem(key) ?? 'null') as T | null;
@@ -199,17 +206,33 @@ function Route({ level }: { level: number }) {
 }
 
 export function RunTab({ tabs }: { tabs: ReactNode }) {
-  const [meta, setMeta] = useState<Meta>(() => ({ ...newMeta(), ...load<Meta>(META) }));
+  const [meta, setMeta] = useState<Meta>(() => readMeta(load<Meta>(META)));
   const [saved, setSaved] = useState<Saved | null>(() => load<Saved>(RUN));
   const [difficulty, setDifficulty] = useState(() => saved?.run.difficulty ?? 0);
   const [email, setEmail] = useState<string | null>(null);
   const [summary, setSummary] = useState<{ stars: number; run: Run } | null>(null);
-  const [fighting, setFighting] = useState(() => (saved?.moves.length ?? 0) > 0);
+  const [home, setHome] = useState(true); // the roguelike's own home: start, continue, upgrades, stats
+  const [fighting, setFighting] = useState(false);
+  const [sound, setSound] = useState<SoundSettings>(loadSettings);
+  const [heard, setHeard] = useState(false); // browsers only play sound after a click
 
   useEffect(() => store(META, meta), [meta]);
   useEffect(() => store(RUN, saved), [saved]);
 
-  // With an account, stars and upgrades follow the player: the newer copy wins.
+  // With an account, everything follows the player: stars, upgrades, stats and the run in progress. Each change here
+  // gets a time, and when the account and this browser disagree, the newer copy wins.
+  const [stamp, setStamp] = useState(() => load<string>(STAMP) ?? new Date(0).toISOString());
+  // Only a real difference counts as a change: not opening the page, and not a copy that just came from the account.
+  const known = useRef(JSON.stringify([meta, saved]));
+  const synced = useRef(false);
+  useEffect(() => {
+    const now = JSON.stringify([meta, saved]);
+    if (now === known.current) return;
+    known.current = now;
+    const time = new Date().toISOString();
+    setStamp(time);
+    store(STAMP, time);
+  }, [meta, saved]);
   useEffect(() => {
     if (!hasAccounts) return;
     let stop: (() => void) | undefined;
@@ -217,87 +240,182 @@ export function RunTab({ tabs }: { tabs: ReactNode }) {
     return () => stop?.();
   }, []);
   useEffect(() => {
+    synced.current = false;
     if (!email) return;
-    void pullProgress<Meta>().then((theirs) => {
-      if (theirs && Date.parse(theirs.updated) > Date.parse(meta.updated)) setMeta({ ...newMeta(), ...theirs });
+    void pullProgress<Synced>().then((theirs) => {
+      if (theirs?.meta && Date.parse(theirs.updated) > Date.parse(stamp)) {
+        const copy = readMeta(theirs.meta);
+        known.current = JSON.stringify([copy, theirs.saved ?? null]);
+        setMeta(copy);
+        setSaved(theirs.saved ?? null);
+        setStamp(theirs.updated);
+        store(STAMP, theirs.updated);
+        setHome(true);
+        setFighting(false);
+      }
+      synced.current = true;
+      setPush((n) => n + 1);
     }).catch(() => undefined);
-    // Only when the account changes, not on every upgrade.
+    // Only when the account changes.
   }, [email]);
+  const [push, setPush] = useState(0);
   useEffect(() => {
-    if (email && Date.parse(meta.updated) > 0) void pushProgress(meta).catch(() => undefined);
-  }, [email, meta]);
+    if (!email || !synced.current) return;
+    const wait = setTimeout(() => void pushProgress({ meta, saved, updated: stamp }).catch(() => undefined), 1500); // one request for a move and its answer
+    return () => clearTimeout(wait);
+  }, [email, stamp, push]);
 
   const run = saved?.run ?? null;
-  const style = themeFor(run?.level ?? 1);
+  const fight = useMemo(() => (run ? fightFor(run) : null), [run]);
+  const style = themeFor(home || !run ? 1 : run.level);
+  const chapterIndex = run && !home ? CHAPTERS.findIndex((c) => c.kind === chapterOf(run.level).kind) : 0;
+
+  // Each level has its own lofi, uptempo for a boss; the calm screens play the arcade tracks. It stops when the tab is left.
+  const calm = home || !run ? TRACKS.home : run.shop || (run.won && !run.cheered) ? TRACKS.shop : null;
+  useEffect(() => {
+    if (!heard || !sound.music) stopMusic();
+    else if (calm) playTrack(calm);
+    else if (run) playFightMusic(run.level, chapterIndex, isBoss(run.level));
+  }, [heard, sound.music, calm, run?.level, chapterIndex]);
+  useEffect(() => () => stopMusic(), []);
+  const click = () => setHeard(true);
 
   const finish = (ended: Run) => {
-    const stars = starsFor(ended);
-    setMeta((m) => ({
-      ...m, stars: m.stars + stars, runs: m.runs + 1, wins: m.wins + (ended.won ? 1 : 0),
-      best: Math.max(m.best, ended.level - 1), updated: new Date().toISOString(),
-    }));
-    setSummary({ stars, run: ended });
+    setMeta((m) => countRun(m, ended));
+    setSummary({ stars: starsFor(ended), run: ended });
     setSaved(null);
     setFighting(false);
+    setHome(true);
+  };
+  const quit = () => {
+    setFighting(false);
+    setHome(true);
   };
 
   let screen: ReactNode;
-  if (summary) screen = <End summary={summary} onClose={() => setSummary(null)} />;
-  else if (!run) {
-    screen = <Start meta={meta} difficulty={difficulty} onDifficulty={setDifficulty}
-      onUpgrade={(id) => { const next = buyUpgrade(meta, id); if (next) setMeta(next); }}
-      onStart={() => setSaved({ run: newRun(difficulty, meta), moves: [] })} />;
+  if (home || !run) {
+    screen = <Home meta={meta} run={run} summary={summary} difficulty={difficulty} onDifficulty={setDifficulty}
+      onUpgrade={(id) => { const next = buyUpgrade(meta, id); if (next) { setMeta(next); play('buy'); } }}
+      onStart={() => { click(); setSummary(null); setSaved({ run: newRun(difficulty, meta), moves: [] }); setHome(false); }}
+      onContinue={() => { click(); setSummary(null); setHome(false); setFighting((saved?.moves.length ?? 0) > 0); }}
+      onAbandon={() => run && finish({ ...run, over: true })} />;
   } else if (run.won && !run.cheered) {
     screen = <Victory run={run} onEnd={() => finish(run)} onContinue={() => setSaved({ run: { ...run, cheered: true }, moves: [] })} />;
   } else if (run.shop) {
-    screen = <Shop run={run} meta={meta} onRun={(next) => setSaved({ run: next, moves: [] })}
+    screen = <Shop run={run} meta={meta} onQuit={quit}
+      onRun={(next) => { setSaved({ run: next, moves: [] }); play(next.coins < run.coins ? 'buy' : 'coin'); }}
       onLeave={() => setSaved({ run: { ...run, shop: null }, moves: [] })} />;
   } else if (!fighting) {
-    screen = <Before run={run} onFight={() => setFighting(true)} onQuit={() => finish({ ...run, over: true })} />;
+    screen = <Before run={run} onQuit={quit} onFight={() => { click(); setFighting(true); if (fight?.boss) play('boss'); }} />;
   } else {
-    screen = <FightView key={`${run.level}-${run.hearts}`} run={run} moves={saved!.moves} tabs={tabs}
+    screen = <FightView key={`${run.level}-${run.hearts}`} run={run} moves={saved!.moves} meta={meta} onQuit={quit}
       onMoves={(moves) => setSaved({ run, moves })}
-      onDone={(next) => {
+      onDone={(next, record) => {
+        setMeta((m) => countFight(m, record));
         setFighting(false);
         if (next.over) finish(next);
         else setSaved({ run: next, moves: [] });
-      }} meta={meta} />;
+      }} />;
   }
 
-  if (fighting && run && !summary) return <div className="run" style={style}>{screen}</div>;
+  const toggle = (key: keyof SoundSettings) => {
+    const next = { ...sound, [key]: !sound[key] };
+    setSound(next);
+    saveSettings(next);
+    click();
+  };
+  // On every roguelike screen, since the music plays on all of them.
+  const settings = (
+    <div className="sound-settings">
+      <button type="button" className="mute" aria-pressed={!sound.music} onClick={() => toggle('music')}>{sound.music ? 'Mute music' : 'Music off'}</button>
+      <button type="button" className="mute" aria-pressed={!sound.sounds} onClick={() => toggle('sounds')}>{sound.sounds ? 'Mute sounds' : 'Sounds off'}</button>
+    </div>
+  );
   return (
     <div className="run" style={style}>
-      <main className="run-stage">
-        <header className="run-head">{tabs}</header>
-        {screen}
-      </main>
+      <header className="run-head">{tabs}{settings}</header>
+      {fighting && run && !home ? screen : <main className="run-stage">{screen}</main>}
     </div>
   );
 }
 
-function Start({ meta, difficulty, onDifficulty, onUpgrade, onStart }: {
-  meta: Meta; difficulty: number; onDifficulty: (d: number) => void; onUpgrade: (id: string) => void; onStart: () => void;
+function Stats({ meta }: { meta: Meta }) {
+  const s = meta.stats;
+  const rows: [string, string | number][] = [
+    ['Runs played', meta.runs],
+    ['Runs won', meta.wins],
+    ['Most levels cleared in one run', meta.best],
+    ['Fights won', s.fightsWon],
+    ['Fights lost or drawn', s.fightsLost],
+    ['Bosses beaten', s.bosses],
+    ['Moves played', s.movesPlayed],
+    ['Pieces taken', s.piecesTaken],
+    ['Pieces lost', s.piecesLost],
+    ['Coins earned', s.coinsEarned],
+    ['Stars earned', s.starsEarned],
+  ];
+  return (
+    <section className="stats">
+      <h2>How you have played</h2>
+      <div className="stat-tables">
+        <table>
+          <tbody>{rows.map(([label, value]) => <tr key={label}><th scope="row">{label}</th><td>{value}</td></tr>)}</tbody>
+        </table>
+        <table>
+          <thead><tr><th scope="col">Difficulty</th><th scope="col">Runs</th><th scope="col">Best</th></tr></thead>
+          <tbody>{DIFFICULTIES.map((d, i) => <tr key={d.name}><th scope="row">{d.name}</th><td>{s.runsBy[i]}</td><td>{s.bestBy[i] ? `level ${s.bestBy[i]}` : 'none'}</td></tr>)}</tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function Home({ meta, run, summary, difficulty, onDifficulty, onUpgrade, onStart, onContinue, onAbandon }: {
+  meta: Meta; run: Run | null; summary: { stars: number; run: Run } | null; difficulty: number; onDifficulty: (d: number) => void;
+  onUpgrade: (id: string) => void; onStart: () => void; onContinue: () => void; onAbandon: () => void;
 }) {
+  const [sure, setSure] = useState(false);
   return (
     <section className="run-start">
       <div className="run-title">
         <h1>Unlimited <em>roguelike</em></h1>
         <p>Fifty fights, from a five-square board of pawns to the King himself on the full board. The pieces you lose stay lost. After the King, it keeps going.</p>
       </div>
-      <HowItWorks open={meta.runs === 0} />
-      <fieldset className="difficulty">
-        <legend>How hard</legend>
-        {DIFFICULTIES.map((d, i) => (
-          <label key={d.name} className={i === difficulty ? 'chosen' : ''}>
-            <input type="radio" name="difficulty" checked={i === difficulty} onChange={() => onDifficulty(i)} />
-            <b>{d.name}</b><span>{d.about}</span>
-          </label>
-        ))}
-      </fieldset>
-      <button type="button" className="go" onClick={onStart}>Start a run</button>
+      {summary && (
+        <div className="last-run" role="status">
+          <h2>{summary.run.won ? 'You beat the King.' : `Your run ended at level ${summary.run.level}.`}</h2>
+          <p>{summary.run.bosses} {summary.run.bosses === 1 ? 'boss' : 'bosses'} beaten on {DIFFICULTIES[summary.run.difficulty].name.toLowerCase()}. You earned <b>{summary.stars} {summary.stars === 1 ? 'star' : 'stars'}</b>. Spend them on lasting upgrades below, then start again.</p>
+        </div>
+      )}
+      {run ? (
+        <div className="continue">
+          <p>You have a run on {DIFFICULTIES[run.difficulty].name.toLowerCase()} at level {run.level}, with {run.hearts} {run.hearts === 1 ? 'heart' : 'hearts'} and {run.coins} coins.</p>
+          <div className="row">
+            <button type="button" className="go" onClick={onContinue}>Continue the run</button>
+            <button type="button" className={sure ? 'quiet sure' : 'quiet'} onBlur={() => setSure(false)} onClick={() => (sure ? onAbandon() : setSure(true))}>
+              {sure ? 'Really end it? You keep its stars.' : 'End this run'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <HowItWorks open={meta.runs === 0} />
+          <fieldset className="difficulty">
+            <legend>How hard</legend>
+            {DIFFICULTIES.map((d, i) => (
+              <label key={d.name} className={i === difficulty ? 'chosen' : ''}>
+                <input type="radio" name="difficulty" checked={i === difficulty} onChange={() => onDifficulty(i)} />
+                <b>{d.name}</b><span>{d.about}</span>
+              </label>
+            ))}
+          </fieldset>
+          <button type="button" className="go" onClick={onStart}>Start a run</button>
+        </>
+      )}
+      <p className="soft">Your run saves itself after every move, in this browser and, when you are logged in, to your account. Close the page or use Save and quit at any time, and carry on later, on any device you log in on.</p>
       <section className="upgrades">
         <h2>Lasting upgrades <span className="stars"><Count value={meta.stars} /> stars</span></h2>
-        <p className="soft">Every run earns stars, even a short one. Upgrades last for every run after.</p>
+        <p className="soft">Stars are their own money, apart from the coins inside a run. Every run earns some, even a short one, and upgrades last for every run after.</p>
         <ul>
           {UPGRADES.map((u) => {
             const have = owned(meta, u.id);
@@ -311,8 +429,8 @@ function Start({ meta, difficulty, onDifficulty, onUpgrade, onStart }: {
             );
           })}
         </ul>
-        {meta.runs > 0 && <p className="soft">Most levels cleared in one run: {meta.best}. Runs: {meta.runs}. Won: {meta.wins}.</p>}
       </section>
+      {meta.runs > 0 && <Stats meta={meta} />}
       {hasAccounts && <RunAccount />}
     </section>
   );
@@ -346,7 +464,7 @@ function Before({ run, onFight, onQuit }: { run: Run; onFight: () => void; onQui
       <p className="chapter">{chapter.name}{run.level > FINAL ? ', again' : ''}. {chapter.size} by {chapter.size} board.</p>
       <Route level={run.level} />
       {fight.boss ? (
-        <div className="boss-card" key={run.level}>
+        <div className={`boss-card boss-${fight.boss.id}`} key={run.level}>
           <p className="eyebrow">Boss</p>
           <h2>{fight.boss.name}</h2>
           <p>{fight.boss.about}</p>
@@ -367,14 +485,24 @@ function Before({ run, onFight, onQuit }: { run: Run; onFight: () => void; onQui
       <ul className="rules">{rulesFor(fight, run).map((rule) => <li key={rule}>{rule}</li>)}</ul>
       <div className="row">
         <button type="button" className="go" onClick={onFight}>{fight.boss ? 'Face the boss' : 'Fight'}</button>
-        <button type="button" className="quiet" onClick={onQuit}>End this run</button>
+        <button type="button" className="quiet" onClick={onQuit}>Save and quit</button>
       </div>
     </section>
   );
 }
 
-function FightView({ run, moves, tabs, meta, onMoves, onDone }: {
-  run: Run; moves: Move[]; tabs: ReactNode; meta: Meta; onMoves: (moves: Move[]) => void; onDone: (next: Run) => void;
+/** Pieces of one side on the board, apart from the king. */
+const countPieces = (position: Position, side: number) => {
+  let n = 0;
+  for (let sq = 0; sq < 128; sq = (sq + 9) & ~8) {
+    const piece = position.board[sq];
+    if (piece && piece < 16 && piece >> 3 === side && (piece & 7) !== KING) n++;
+  }
+  return n;
+};
+
+function FightView({ run, moves, meta, onMoves, onDone, onQuit }: {
+  run: Run; moves: Move[]; meta: Meta; onMoves: (moves: Move[]) => void; onDone: (next: Run, record: FightRecord) => void; onQuit: () => void;
 }) {
   const fight = useMemo(() => fightFor(run), [run]);
   const position = useMemo(() => {
@@ -385,9 +513,9 @@ function FightView({ run, moves, tabs, meta, onMoves, onDone }: {
   const over = useMemo(() => fightOver(position), [position]);
   const [entering, setEntering] = useState(moves.length === 0);
   useEffect(() => {
-    const timer = setTimeout(() => setEntering(false), 1400);
+    const timer = setTimeout(() => setEntering(false), fight.boss ? 3800 : 1400);
     return () => clearTimeout(timer);
-  }, []);
+  }, [fight.boss]);
   const myTurn = !over && position.turn === WHITE;
   const report = useRef(onMoves); // the parent makes a new function each time; the computer's question must not restart
   report.current = onMoves;
@@ -399,14 +527,28 @@ function FightView({ run, moves, tabs, meta, onMoves, onDone }: {
       (move) => report.current([...moves, move]));
   }, [over, position, fight, run.powers, moves]);
 
+  // A sound for each move: what it did, and how the fight ended.
+  const heardMoves = useRef(moves.length);
+  useEffect(() => {
+    if (moves.length <= heardMoves.current) return;
+    heardMoves.current = moves.length;
+    if (over) play(over.outcome === 'won' ? 'win' : 'lose');
+    else if (position.inCheck()) play('check');
+    else play(position.past.at(-1)?.captured ? 'capture' : 'move');
+  }, [moves.length, over, position]);
+
   const left = over ? survivors(position) : [];
   const lostPieces = run.army.length - (over ? left.length : run.army.length);
   const next = over ? afterFight(run, over.outcome, left, meta) : null;
+  const record = (outcome: FightRecord['outcome']): FightRecord => ({
+    outcome, moves: Math.ceil(moves.length / 2), lost: run.army.length - countPieces(position, WHITE),
+    taken: fight.enemy.length - countPieces(position, BLACK), coins: reward(run.level), boss: Boolean(fight.boss),
+  });
   return (
-    <main className={entering ? 'entering' : ''}>
+    <main className={[entering && 'entering', fight.boss && `boss-${fight.boss.id}`].filter(Boolean).join(' ')}>
+      {entering && fight.boss && <div className="boss-intro" aria-hidden="true"><span>{fight.boss.name}</span></div>}
       <Board position={position} view={WHITE} lastMove={moves[moves.length - 1]} moves={legal} onMove={(m) => onMoves([...moves, m])} />
       <section className="side run-side" aria-label="Fight">
-        {tabs}
         <Readouts run={run} />
         <h1 aria-live="polite">{over ? (over.outcome === 'won' ? 'Won.' : over.outcome === 'drawn' ? 'A draw.' : 'Lost.') : myTurn ? (position.inCheck() ? 'You are in check.' : 'Your move.') : 'Thinking'}</h1>
         <p className="versus">
@@ -417,10 +559,15 @@ function FightView({ run, moves, tabs, meta, onMoves, onDone }: {
             {over.outcome === 'won'
               ? <p>By {over.by}. +{reward(run.level)} coins. {lostPieces > 0 ? `You lost ${lostPieces === 1 ? 'a piece' : `${lostPieces} pieces`} for good.` : 'You kept every piece.'}</p>
               : <p>By {over.by}. That costs a heart. {next.over ? 'There are none left, so the run ends here.' : 'Your army is back as it was, and you play this fight again.'}</p>}
-            <button type="button" className="go" onClick={() => onDone(next)}>{next.over ? 'See the end of the run' : over.outcome === 'won' ? 'To the shop' : 'Try again'}</button>
+            <button type="button" className="go" onClick={() => onDone(next, record(over.outcome))}>{next.over ? 'Back to the start' : over.outcome === 'won' ? 'To the shop' : 'Try again'}</button>
           </div>
         )}
-        {!over && <button type="button" className="quiet" onClick={() => onDone(afterFight(run, 'lost', [], meta))}>Give up this fight (costs a heart)</button>}
+        {!over && (
+          <div className="row">
+            <button type="button" className="quiet" onClick={onQuit}>Save and quit</button>
+            <button type="button" className="quiet" onClick={() => onDone(afterFight(run, 'lost', [], meta), record('lost'))}>Give up this fight (costs a heart)</button>
+          </div>
+        )}
         <div className="sides small">
           <Army kinds={run.army} label="Your army" />
           <Army kinds={fight.enemy} black label="The computer's army" />
@@ -435,7 +582,7 @@ function FightView({ run, moves, tabs, meta, onMoves, onDone }: {
   );
 }
 
-function Shop({ run, meta, onRun, onLeave }: { run: Run; meta: Meta; onRun: (run: Run) => void; onLeave: () => void }) {
+function Shop({ run, meta, onRun, onLeave, onQuit }: { run: Run; meta: Meta; onRun: (run: Run) => void; onLeave: () => void; onQuit: () => void }) {
   const full = run.army.length >= room(chapterOf(run.level).size);
   return (
     <section className="run-shop">
@@ -455,6 +602,7 @@ function Shop({ run, meta, onRun, onLeave }: { run: Run; meta: Meta; onRun: (run
       <div className="row">
         <button type="button" className="go" onClick={onLeave}>On to level {run.level}</button>
         <button type="button" className="quiet" disabled={run.coins < rerollPrice(run)} onClick={() => { const next = reroll(run, meta); if (next) onRun(next); }}>New wares, {rerollPrice(run)} {rerollPrice(run) === 1 ? 'coin' : 'coins'}</button>
+        <button type="button" className="quiet" onClick={onQuit}>Save and quit</button>
       </div>
       <Army kinds={run.army} label="Your army" />
     </section>
@@ -462,6 +610,7 @@ function Shop({ run, meta, onRun, onLeave }: { run: Run; meta: Meta; onRun: (run
 }
 
 function Victory({ run, onEnd, onContinue }: { run: Run; onEnd: () => void; onContinue: () => void }) {
+  useEffect(() => play('win'), []);
   return (
     <section className="run-end victory">
       <h1>The King is <em>down</em></h1>
@@ -470,17 +619,6 @@ function Victory({ run, onEnd, onContinue }: { run: Run; onEnd: () => void; onCo
         <button type="button" className="go" onClick={onEnd}>End the run and take the stars</button>
         <button type="button" className="quiet" onClick={onContinue}>Keep going</button>
       </div>
-    </section>
-  );
-}
-
-function End({ summary, onClose }: { summary: { stars: number; run: Run }; onClose: () => void }) {
-  const { run, stars } = summary;
-  return (
-    <section className="run-end">
-      <h1>{run.won ? 'A won run.' : `Ended at level ${run.level}.`}</h1>
-      <p>{run.bosses} {run.bosses === 1 ? 'boss' : 'bosses'} beaten on {DIFFICULTIES[run.difficulty].name.toLowerCase()}. You earned <b>{stars} {stars === 1 ? 'star' : 'stars'}</b> for lasting upgrades.</p>
-      <button type="button" className="go" onClick={onClose}>Spend them</button>
     </section>
   );
 }

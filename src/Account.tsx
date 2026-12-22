@@ -97,10 +97,10 @@ export function RunAccount() {
       stop();
     };
   }, []);
-  if (!name) return <LogIn why="Your stars and upgrades are kept in this browser. Log in to keep them on every device." />;
+  if (!name) return <LogIn why="Your run, stars, upgrades and stats are kept in this browser. Log in to carry them to any device." />;
   return (
     <section className="account">
-      <p>Logged in as <b>{name}</b>. Your stars and upgrades are saved to your account.</p>
+      <p>Logged in as <b>{name}</b>. Your run, stars, upgrades and stats are saved to your account as you play.</p>
       <button type="button" onClick={() => void logOut()}>Log out</button>
     </section>
   );

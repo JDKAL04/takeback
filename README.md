@@ -64,7 +64,14 @@ The game shows the rounded result next to each level: Beginner about 900, Casual
 - **Unlimited roguelike tab.** A run of fifty fights in six chapters: pawns, knights, bishops, rooks, queens, and the King. Each chapter ends in a boss with its own personality and a power for one kind of its pieces, and the board grows from 5 by 5 to 8 by 8. Pieces you lose stay lost. Wins pay coins for pieces, powers (a knight that also steps like a king, a queen that also jumps like a knight) and hearts. Every run earns stars for upgrades that last. After the King, it keeps going.
   - Five difficulties. Each sets the hearts and how strong the computer gets from level 1 to 50. On Easiest, a computer stand-in for a below-average player (the Beginner level, about 900 on Lichess) won 4 of 40 simulated runs. To repeat it, see `bench/run-sim.ts`.
   - Small boards and powers are checked against a second, simple version of the rules written only for the tests.
-  - With an account, stars and upgrades are kept in the account too.
+  - Your run saves itself after every move, and Save and quit takes you back to the roguelike's home, where Continue picks it up. Losing a run also takes you there, with what it earned, your lasting upgrades and a table of stats.
+  - Each boss has its own name, personality, power and entrance on the board.
+  - Music: every fight gets its own lofi song, made by the game for that level, and bosses get an uptempo one. The home and shop screens play two CC0 chiptunes by Juhani Junkala. Both can be muted on every screen.
+  - With an account, the run in progress, the stars, the upgrades and the stats all follow you to any device.
+
+### Credits
+
+The game was designed and made by [JDKAL04](https://github.com/JDKAL04). The Credits page in the game lists the music, data, fonts and tools it uses.
 
 ### Data
 

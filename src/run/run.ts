@@ -31,15 +31,15 @@ export function chapterOf(level: number): Chapter {
 }
 export const isBoss = (level: number) => level <= FINAL ? CHAPTERS.some((c) => c.last === level) : (level - FINAL) % 10 === 0;
 
-export interface Boss { name: string; style: Style; powers: number; about: string; army: number[] }
+export interface Boss { id: string; name: string; style: Style; powers: number; about: string; army: number[] }
 /** One boss per chapter. Each has a personality and a power for one kind of its pieces. */
 export const BOSSES: Record<number, Boss> = {
-  [PAWN]: { name: 'The Pawn Storm', style: 'storm', powers: 1 << PAWN, about: 'Its pawns can also step sideways, and it pushes them without stopping.', army: [PAWN, PAWN, PAWN, PAWN, PAWN, PAWN, KNIGHT] },
-  [KNIGHT]: { name: 'The Stable', style: 'hunter', powers: 1 << KNIGHT, about: 'Its knights can also step like a king, and they all come for yours.', army: [KNIGHT, KNIGHT, KNIGHT, PAWN, PAWN, PAWN, PAWN, PAWN] },
-  [BISHOP]: { name: 'The Long Diagonal', style: 'cautious', powers: 1 << BISHOP, about: 'Its bishops can also step one square straight. It hides its king first.', army: [BISHOP, BISHOP, BISHOP, KNIGHT, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN] },
-  [ROOK]: { name: 'The Wall', style: 'stubborn', powers: 1 << ROOK, about: 'Its rooks can also step one square diagonally, and it never trades while behind.', army: [ROOK, ROOK, BISHOP, KNIGHT, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN] },
-  [QUEEN]: { name: 'The Queen', style: 'greedy', powers: 1 << QUEEN, about: 'Its queen can also jump like a knight. It takes everything it can.', army: [QUEEN, ROOK, ROOK, BISHOP, KNIGHT, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN] },
-  [KING]: { name: 'The King', style: 'walker', powers: (1 << KING) | (1 << QUEEN) | (1 << KNIGHT), about: 'Its king, queen and knights all have powers, and the king walks out to meet you.', army: [QUEEN, ROOK, ROOK, BISHOP, BISHOP, KNIGHT, KNIGHT, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN] },
+  [PAWN]: { id: 'rank', name: 'Rank and File', style: 'storm', powers: 1 << PAWN, about: 'Its pawns can also step sideways, and it pushes them without stopping.', army: [PAWN, PAWN, PAWN, PAWN, PAWN, PAWN, KNIGHT] },
+  [KNIGHT]: { id: 'stable', name: 'The Stable Master', style: 'hunter', powers: 1 << KNIGHT, about: 'Its knights can also step like a king, and they all come for yours.', army: [KNIGHT, KNIGHT, KNIGHT, PAWN, PAWN, PAWN, PAWN, PAWN] },
+  [BISHOP]: { id: 'fianchetto', name: 'Fianchetto', style: 'cautious', powers: 1 << BISHOP, about: 'Its bishops can also step one square straight. It hides its king first.', army: [BISHOP, BISHOP, BISHOP, KNIGHT, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN] },
+  [ROOK]: { id: 'castellan', name: 'The Castellan', style: 'stubborn', powers: 1 << ROOK, about: 'Its rooks can also step one square diagonally, and it never trades while behind.', army: [ROOK, ROOK, BISHOP, KNIGHT, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN] },
+  [QUEEN]: { id: 'amazon', name: 'The Amazon', style: 'greedy', powers: 1 << QUEEN, about: 'Its queen can also jump like a knight, which chess calls an amazon. It takes everything it can.', army: [QUEEN, ROOK, ROOK, BISHOP, KNIGHT, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN] },
+  [KING]: { id: 'walking', name: 'The Walking King', style: 'walker', powers: (1 << KING) | (1 << QUEEN) | (1 << KNIGHT), about: 'Its king, queen and knights all have powers, and the king walks out to meet you.', army: [QUEEN, ROOK, ROOK, BISHOP, BISHOP, KNIGHT, KNIGHT, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN, PAWN] },
 };
 /** Ordinary fights get a personality too, so no two chapters feel the same. */
 const CHAPTER_STYLES: Record<number, Style[]> = {
@@ -86,15 +86,65 @@ export const UPGRADES: Upgrade[] = [
   { id: 'sidestep', name: 'Light feet', about: 'Your pawns can always step sideways.', costs: [12] },
 ];
 
+/** Everything counted across runs, for the stats table. */
+export interface Stats {
+  fightsWon: number;
+  fightsLost: number;
+  bosses: number;
+  movesPlayed: number;
+  piecesLost: number;
+  piecesTaken: number;
+  coinsEarned: number;
+  starsEarned: number;
+  /** Most levels cleared in one run, per difficulty. */
+  bestBy: number[];
+  runsBy: number[];
+}
+const newStats = (): Stats => ({
+  fightsWon: 0, fightsLost: 0, bosses: 0, movesPlayed: 0, piecesLost: 0, piecesTaken: 0, coinsEarned: 0, starsEarned: 0,
+  bestBy: [0, 0, 0, 0, 0], runsBy: [0, 0, 0, 0, 0],
+});
+
 export interface Meta {
   stars: number;
   upgrades: Record<string, number>;
   best: number;
   runs: number;
   wins: number;
+  stats: Stats;
   updated: string;
 }
-export const newMeta = (): Meta => ({ stars: 0, upgrades: {}, best: 0, runs: 0, wins: 0, updated: new Date(0).toISOString() });
+export const newMeta = (): Meta => ({ stars: 0, upgrades: {}, best: 0, runs: 0, wins: 0, stats: newStats(), updated: new Date(0).toISOString() });
+/** A saved copy from before there were stats gets them filled in. */
+export const readMeta = (saved: Partial<Meta> | null): Meta => ({ ...newMeta(), ...saved, stats: { ...newStats(), ...saved?.stats } });
+
+export interface FightRecord { outcome: Outcome; moves: number; lost: number; taken: number; coins: number; boss: boolean }
+
+/** Count one finished fight. */
+export function countFight(meta: Meta, record: FightRecord): Meta {
+  const s = meta.stats;
+  const won = record.outcome === 'won';
+  return {
+    ...meta, updated: new Date().toISOString(),
+    stats: {
+      ...s, fightsWon: s.fightsWon + (won ? 1 : 0), fightsLost: s.fightsLost + (won ? 0 : 1), bosses: s.bosses + (won && record.boss ? 1 : 0),
+      movesPlayed: s.movesPlayed + record.moves, piecesLost: s.piecesLost + record.lost, piecesTaken: s.piecesTaken + record.taken,
+      coinsEarned: s.coinsEarned + (won ? record.coins : 0),
+    },
+  };
+}
+
+/** Count a finished run and pay its stars. */
+export function countRun(meta: Meta, run: Run): Meta {
+  const stars = starsFor(run);
+  const cleared = run.level - 1;
+  const at = (list: number[], value: (old: number) => number) => list.map((v, i) => (i === run.difficulty ? value(v) : v));
+  return {
+    ...meta, stars: meta.stars + stars, runs: meta.runs + 1, wins: meta.wins + (run.won ? 1 : 0), best: Math.max(meta.best, cleared),
+    updated: new Date().toISOString(),
+    stats: { ...meta.stats, starsEarned: meta.stats.starsEarned + stars, bestBy: at(meta.stats.bestBy, (v) => Math.max(v, cleared)), runsBy: at(meta.stats.runsBy, (v) => v + 1) },
+  };
+}
 export const owned = (meta: Meta, id: string) => meta.upgrades[id] ?? 0;
 
 export function buyUpgrade(meta: Meta, id: string): Meta | null {

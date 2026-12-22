@@ -122,7 +122,7 @@ export function Board({ position, view, lastMove, moves, onMove }: Props) {
         return (
           <button
             key={sq} type="button" className={`square ${state}`} data-square={sq} aria-label={label} tabIndex={sq === focus ? 0 : -1}
-            style={{ '--n': row + column } as CSSProperties}
+            style={{ '--n': row + column, '--r': row, '--c': column } as CSSProperties}
             onFocus={() => setFocus(sq)} onClick={() => press(sq)} onPointerDown={(e) => pickUp(e, sq)}
           >
             {file === files[0] && <span className="rank" aria-hidden="true">{rank + 1}</span>}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Account } from './Account.tsx';
 import { Board } from './Board.tsx';
 import { hasAccounts } from './cloud.ts';
@@ -12,8 +12,9 @@ import { PuzzleList, PuzzleView, usePuzzles, type Puzzle } from './Puzzles.tsx';
 import { Practice, type Problem } from './Practice.tsx';
 import { Learn } from './learn/Learn.tsx';
 import { RunTab } from './run/Run.tsx';
+import { Credits } from './Credits.tsx';
 
-type Tab = 'play' | 'puzzles' | 'learn' | 'run';
+type Tab = 'play' | 'puzzles' | 'learn' | 'run' | 'credits';
 const TABS: [Tab, string][] = [['play', 'Play'], ['puzzles', 'Puzzles'], ['learn', 'Learn'], ['run', 'Unlimited roguelike']];
 
 interface Game {
@@ -174,49 +175,44 @@ export function App() {
         <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => {
           setPuzzle(null);
           setTab(id);
-        }}>{label}</button>
+          window.scrollTo(0, 0);
+        }}>{id === 'run' ? <><span className="long">Unlimited </span>roguelike</> : label}</button>
       ))}
+      <button type="button" className="source" aria-current={tab === 'credits' ? 'page' : undefined} onClick={() => { setPuzzle(null); setTab('credits'); window.scrollTo(0, 0); }}>Credits</button>
     </nav>
   );
+  // One header for every section, above the board, so on a phone it is the first thing on the page.
+  const page = (content: ReactNode) => <div className="app"><header className="site-head">{tabs}</header>{content}</div>;
 
+  if (tab === 'credits') return page(<Credits />);
   if (tab === 'run') return <div className="app"><RunTab tabs={tabs} /></div>;
 
   if (tab === 'learn') {
-    return (
-      <div className="app">
-        <Learn tabs={tabs} onPlayFrom={(from, playAs) => {
+    return page(
+        <Learn tabs={null} onPlayFrom={(from, playAs) => {
           start({ ...newGame(playAs, level, 'plain', mirrorNext), moves: from });
           setTab('play');
-        }} />
-      </div>
+        }} />,
     );
   }
 
   if (tab === 'puzzles' && !puzzle) {
     const own = <PuzzleList waiting={waiting} looking={lookingThrough} onStart={() => setPuzzle(waiting[0])} />;
-    return (
-      <div className="app">
-        {problems ? <Practice problems={problems} tabs={tabs} extra={own} /> : <main><section className="side">{tabs}<p className="versus">Loading puzzles.</p></section></main>}
-      </div>
-    );
+    return page(problems ? <Practice problems={problems} tabs={null} extra={own} /> : <main><section className="side"><p className="versus">Loading puzzles.</p></section></main>);
   }
 
   if (puzzle) {
     const next = waiting.find((p) => p.save.id !== puzzle.save.id || p.index !== puzzle.index);
-    return (
-      <div className="app">
-        <PuzzleView key={puzzle.save.id + puzzle.index} puzzle={puzzle} onDone={() => finish(puzzle)}
-          onNext={next && (() => setPuzzle(next))} onLeave={() => setPuzzle(null)} tabs={tabs} />
-      </div>
+    return page(
+      <PuzzleView key={puzzle.save.id + puzzle.index} puzzle={puzzle} onDone={() => finish(puzzle)}
+        onNext={next && (() => setPuzzle(next))} onLeave={() => setPuzzle(null)} tabs={null} />,
     );
   }
 
-  return (
-    <div className="app">
+  return page(
       <main>
         <Board position={position} view={(side ^ (turned ? 1 : 0)) as Side} lastMove={moves[shown - 1]} moves={possible} onMove={playMine} />
         <section className="side" aria-label="Game">
-          {tabs}
           <h1 aria-live="polite">{headline(game, now, ended, myTurn)}</h1>
           <p className="versus">
             You play {side === WHITE ? 'white' : 'black'}. The computer plays at {LEVELS[level].name.toLowerCase()} level ({LEVELS[level].rating}).
@@ -248,8 +244,7 @@ export function App() {
           {hasAccounts && <Account saves={saves} onSaves={setSaves} onLeave={leave} />}
           {contrastSwitch}
         </section>
-      </main>
-    </div>
+      </main>,
   );
 }
 

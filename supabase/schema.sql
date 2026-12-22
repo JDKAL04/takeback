@@ -34,10 +34,10 @@ begin
 end $$;
 create trigger guard_games before insert or update on public.games for each row execute function public.guard_games();
 
--- Run-mode progress: stars and lasting upgrades, one row per player.
+-- Roguelike progress, one row per player: stars, lasting upgrades, stats, and the run in progress with its moves.
 create table public.progress (
   user_id uuid primary key default auth.uid() references auth.users on delete cascade,
-  data jsonb not null check (jsonb_typeof(data) = 'object' and pg_column_size(data) < 4000),
+  data jsonb not null check (jsonb_typeof(data) = 'object' and pg_column_size(data) < 24000),
   updated timestamptz not null
 );
 alter table public.progress enable row level security;
