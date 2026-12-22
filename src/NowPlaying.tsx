@@ -8,7 +8,7 @@ export function NowPlaying() {
   return (
     <p className="now-playing">
       <span className="eyebrow">Now playing</span>
-      <a href={song.page} target="_blank" rel="noreferrer" title={`${text}, on OpenGameArt`} aria-label={`Now playing ${song.title} by ${song.artist}. Opens the song's page.`}>
+      <a href={song.page} target="_blank" rel="noreferrer" title={`${text}, on OpenGameArt`} aria-label={`${text} (now playing; opens the song's page)`}>
         <span className="ticker" key={text} aria-hidden="true"><span>{text}</span><span>{text}</span></span>
       </a>
     </p>
