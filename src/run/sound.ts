@@ -1,21 +1,47 @@
 /**
- * Music and sounds for the roguelike. All the music is CC0 tracks from OpenGameArt (see the credits): lofi in the
- * fights, and chiptunes by Juhani Junkala on the calm screens. The sound effects are made in the browser.
+ * Music and sounds for the whole game. All the music is CC0 tracks from OpenGameArt (see the credits): calm lofi in
+ * the chess modes and roguelike fights, faster lofi for bosses, and chiptunes by Juhani Junkala on the roguelike's
+ * calm screens. The sound effects are made in the browser. Every effect dips the music for a moment.
  */
+import { useSyncExternalStore } from 'react';
+
 const SETTINGS = 'chess.sound';
 export interface SoundSettings { music: boolean; sounds: boolean }
-export function loadSettings(): SoundSettings {
+function read(): SoundSettings {
   try {
     return { music: true, sounds: true, ...JSON.parse(localStorage.getItem(SETTINGS) ?? '{}') as Partial<SoundSettings> };
   } catch {
     return { music: true, sounds: true };
   }
 }
-export function saveSettings(settings: SoundSettings) {
+let settings = typeof localStorage === 'undefined' ? { music: true, sounds: true } : read();
+const listeners = new Set<() => void>();
+export const loadSettings = () => settings;
+export function saveSettings(next: SoundSettings) {
+  settings = next;
   try {
-    localStorage.setItem(SETTINGS, JSON.stringify(settings));
+    localStorage.setItem(SETTINGS, JSON.stringify(next));
   } catch { /* only a setting */ }
-  if (!settings.music) stopMusic();
+  if (!next.music) stopMusic();
+  listeners.forEach((tell) => tell());
+}
+/** The settings as React state, shared by every page that shows the mute buttons. */
+export function useSoundSettings() {
+  return useSyncExternalStore((tell) => {
+    listeners.add(tell);
+    return () => listeners.delete(tell);
+  }, loadSettings);
+}
+
+/** Browsers only allow sound after the person has clicked something. Music asked for before that waits for it. */
+let acted = false;
+let waiting: (() => void) | null = null;
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', () => {
+    acted = true;
+    waiting?.();
+    waiting = null;
+  }, { once: true, capture: true });
 }
 
 let ctx: AudioContext | null = null;
@@ -105,28 +131,66 @@ export function playFightMusic(level: number, chapter: number, boss: boolean) {
   playTrack(songFor(level, chapter, boss));
 }
 
-/** The looping arcade tracks for the calm screens, played from files (see the credits). */
+/** The chess modes play the calm tracks one after another, starting at a different one each visit. */
+export function playCalmPlaylist() {
+  const start = Math.floor(Math.random() * CALM.length);
+  playTrack(`/music/lofi/${CALM[start]}`, (i) => `/music/lofi/${CALM[(start + i) % CALM.length]}`, 'calm');
+}
+
+const VOLUME = 0.32;
 let track: HTMLAudioElement | undefined;
-export function playTrack(src: string) {
-  if (!loadSettings().music) return;
-  if (playing === src && track && !track.paused) return;
+let ducking: ReturnType<typeof setTimeout> | undefined;
+/** Play one track on a loop, or, with `next`, a list one after another. `key` names a list so it isn't restarted. */
+export function playTrack(src: string, next?: (index: number) => string, key = src) {
+  if (!settings.music) return;
+  if (!acted) {
+    waiting = () => playTrack(src, next, key);
+    return;
+  }
+  if (playing === key && track && !track.paused) return;
   stopMusic(true);
-  playing = src;
-  track = new Audio(src);
-  track.loop = true;
-  track.volume = 0;
-  void track.play().catch(() => undefined);
-  const audioTrack = track;
-  let v = 0;
-  const fade = setInterval(() => {
-    v = Math.min(0.32, v + 0.02);
-    audioTrack.volume = v;
-    if (v >= 0.32) clearInterval(fade);
-  }, 60);
+  playing = key;
+  let index = 0;
+  const start = (file: string) => {
+    const audioTrack = new Audio(file);
+    track = audioTrack;
+    audioTrack.loop = !next;
+    audioTrack.volume = 0;
+    audioTrack.onended = () => {
+      if (track === audioTrack && next) start(next(++index));
+    };
+    void audioTrack.play().catch(() => undefined);
+    let v = 0;
+    const fade = setInterval(() => {
+      if (track !== audioTrack) return clearInterval(fade);
+      v = Math.min(VOLUME, v + 0.02);
+      if (!ducking) audioTrack.volume = v;
+      if (v >= VOLUME) clearInterval(fade);
+    }, 60);
+  };
+  start(src);
+}
+
+/** Dip the music under a sound effect, then bring it back. */
+function duck(length: number) {
+  const playingTrack = track;
+  if (!playingTrack) return;
+  playingTrack.volume = Math.min(playingTrack.volume, VOLUME * 0.25);
+  if (ducking) clearTimeout(ducking);
+  ducking = setTimeout(() => {
+    ducking = undefined;
+    let v = playingTrack.volume;
+    const rise = setInterval(() => {
+      v = Math.min(VOLUME, v + 0.03);
+      playingTrack.volume = v;
+      if (v >= VOLUME || track !== playingTrack) clearInterval(rise);
+    }, 50);
+  }, length);
 }
 
 export function stopMusic(quick = false) {
   playing = '';
+  waiting = null;
   if (track) {
     const old = track;
     track = undefined;
@@ -143,9 +207,12 @@ export function stopMusic(quick = false) {
   }
 }
 
-export type Sound = 'move' | 'capture' | 'check' | 'win' | 'lose' | 'coin' | 'buy' | 'boss';
+export type Sound = 'move' | 'capture' | 'check' | 'mate' | 'win' | 'lose' | 'coin' | 'buy' | 'boss';
+/** How long the music stays down for each effect, in milliseconds. A plain move doesn't need it. */
+const DUCK: Record<Sound, number> = { move: 0, capture: 500, check: 600, mate: 2200, win: 1400, lose: 1600, coin: 500, buy: 500, boss: 2000 };
 export function play(sound: Sound) {
-  if (!loadSettings().sounds) return;
+  if (!settings.sounds || !acted) return;
+  if (DUCK[sound]) duck(DUCK[sound]);
   const c = audio();
   const t = c.currentTime + 0.01;
   const bus = soundBus;
@@ -157,6 +224,7 @@ export function play(sound: Sound) {
     case 'lose': [7, 3, 0, -5].forEach((n, i) => tone(t + i * 0.16, hz(60 + n), 0.6, 'sawtooth', 0.16, bus, 1200)); break;
     case 'coin': tone(t, hz(88), 0.12, 'square', 0.12, bus, 5000); tone(t + 0.08, hz(93), 0.3, 'square', 0.12, bus, 5000); break;
     case 'buy': [0, 7, 12].forEach((n, i) => tone(t + i * 0.06, hz(79 + n), 0.35, 'sine', 0.3, bus)); break;
+    case 'mate': thump(t, bus, 1); [0, -5, -9, -12].forEach((n, i) => tone(t + 0.15 + i * 0.22, hz(55 + n), 0.9, 'sawtooth', 0.2, bus, 900)); hiss(t, 0.3, bus, 0.25); break;
     case 'boss': thump(t, bus, 0.9); tone(t, hz(36), 1.6, 'sawtooth', 0.3, bus, 500); tone(t + 0.3, hz(43), 1.4, 'sawtooth', 0.22, bus, 500); break;
   }
 }

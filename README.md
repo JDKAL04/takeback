@@ -58,6 +58,7 @@ The game shows the rounded result next to each level: Beginner about 900, Casual
 - **A clock that copies you.** If you choose, the computer thinks exactly as long as you took for your last move.
 - **A record per opponent.** Your wins, losses and take-backs against each strength and personality, from your saved games.
 - **High-contrast board** for low vision and colour blindness.
+- **Feel:** taken pieces break apart, a checkmated king topples, and each has its own sound, with the music dipping under it. Calm CC0 lofi plays in every mode, with mute buttons and a dark mode switch in the header.
 - **Puzzles tab.** 480 puzzles from the Lichess puzzle database, 40 per 200 rating points from 400 to 2800, mixed by idea (fork, pin, skewer, back-rank mate and so on). A wrong move is answered by the computer and both moves are explained. Any solution can be walked through one step at a time. Your puzzle rating goes up and down as you solve.
 - **Learn tab.** Ten common openings, each move with the reason it is played, which you can step through and then practise. Or play any moves and see which of 3,865 named openings you are in, and which known moves come next.
 
@@ -65,7 +66,7 @@ The game shows the rounded result next to each level: Beginner about 900, Casual
   - Five difficulties. Each sets the hearts and how strong the computer gets from level 1 to 50. On Easiest, a computer stand-in for a below-average player (the Beginner level, about 900 on Lichess) won 4 of 40 simulated runs. To repeat it, see `bench/run-sim.ts`.
   - Small boards and powers are checked against a second, simple version of the rules written only for the tests.
   - Your run saves itself after every move, and Save and quit takes you back to the roguelike's home, where Continue picks it up. Losing a run also takes you there, with what it earned, your lasting upgrades and a table of stats.
-  - Each boss has its own name, personality, power and entrance on the board.
+  - Each boss has its own name, personality, power, entrance on the board and coloured army, and the pieces change set with every chapter: lacquer, porcelain, stone, gilt, then obsidian and gold. Pieces with a power wear a small badge.
   - Music: CC0 tracks from OpenGameArt, all credited on the game's Credits page. The nine fights of each chapter each get a different calm lofi track, bosses get faster, harder ones, and the home and shop screens play chiptunes by Juhani Junkala. Music and sounds can be muted on every screen.
   - With an account, the run in progress, the stars, the upgrades and the stats all follow you to any device.
 

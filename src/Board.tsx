@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
-import { BISHOP, KNIGHT, QUEEN, ROOK, WHITE, fileOf, from, promotionOf, rankOf, sideOf, square, squareName, to, type Move, type Position, type Side } from './engine/position.ts';
+import { BISHOP, KNIGHT, QUEEN, ROOK, WHITE, fileOf, from, isEnPassant, kindOf, promotionOf, rankOf, sideOf, square, squareName, to, type Move, type Position, type Side } from './engine/position.ts';
 import { Piece, PIECE_NAMES, pieceName } from './pieces.tsx';
+import { play as playSound } from './run/sound.ts';
 
 interface Props {
   position: Position;
@@ -24,6 +25,22 @@ export function Board({ position, view, lastMove, moves, onMove }: Props) {
   const targets = useMemo(() => new Set(moves.filter((m) => from(m) === selected).map(to)), [moves, selected]);
   const checked = position.inCheck() ? position.kings[position.turn] : -1;
   const { size } = position;
+  const mated = useMemo(() => checked >= 0 && position.moves().length === 0, [position, checked]);
+  // The piece the last move took, so it can break apart on its square instead of just vanishing.
+  const undo = position.past.at(-1);
+  const taken = lastMove !== undefined && undo?.move === lastMove && undo.captured
+    ? { piece: undo.captured, sq: isEnPassant(lastMove) ? to(lastMove) + (sideOf(undo.captured) === WHITE ? 16 : -16) : to(lastMove) }
+    : null;
+
+  // A sound for each new move on the board: what it did. Not for the position the board opens on.
+  const heard = useRef(position.past.length);
+  useEffect(() => {
+    if (position.past.length === heard.current) return;
+    const forward = position.past.length > heard.current;
+    heard.current = position.past.length;
+    if (!forward || lastMove === undefined) return;
+    playSound(mated ? 'mate' : checked >= 0 ? 'check' : taken ? 'capture' : 'move');
+  }, [position, lastMove, mated, checked, taken]);
 
   useEffect(() => {
     setSelected(-1);
@@ -115,10 +132,10 @@ export function Board({ position, view, lastMove, moves, onMove }: Props) {
           sq === selected && 'selected',
           targets.has(sq) && (piece ? 'takes' : 'target'),
           lastMove !== undefined && (from(lastMove) === sq || arrived) && 'last',
-          sq === checked && 'check',
+          sq === checked && (mated ? 'check mated' : 'check'),
           sq === dragging && 'lifted',
         ].filter(Boolean).join(' ');
-        const label = [squareName(sq), piece ? pieceName(piece) : 'empty', sq === selected && 'selected', targets.has(sq) && 'can move here', sq === checked && 'in check'].filter(Boolean).join(', ');
+        const label = [squareName(sq), piece ? pieceName(piece) : 'empty', piece && position.powers[sideOf(piece)] & (1 << kindOf(piece)) && 'with a power', sq === selected && 'selected', targets.has(sq) && 'can move here', sq === checked && 'in check'].filter(Boolean).join(', ');
         return (
           <button
             key={sq} type="button" className={`square ${state}`} data-square={sq} aria-label={label} tabIndex={sq === focus ? 0 : -1}
@@ -127,9 +144,11 @@ export function Board({ position, view, lastMove, moves, onMove }: Props) {
           >
             {file === files[0] && <span className="rank" aria-hidden="true">{rank + 1}</span>}
             {rank === order[size - 1] && <span className="file" aria-hidden="true">{'abcdefgh'[file]}</span>}
+            {taken?.sq === sq && <span key={`taken-${position.past.length}`} className="taken" aria-hidden="true"><Piece piece={taken.piece} /></span>}
             {piece > 0 && (
               <span key={arrived ? `${lastMove}-${position.past.length}` : 'still'} className={arrived && slide ? 'holder slides' : 'holder'} style={arrived ? slide : undefined}>
                 <Piece piece={piece} />
+                {position.powers[sideOf(piece)] & (1 << kindOf(piece)) ? <span className="power-badge" aria-hidden="true" /> : null}
               </span>
             )}
           </button>

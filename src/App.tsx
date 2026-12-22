@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Account } from './Account.tsx';
 import { Board } from './Board.tsx';
 import { hasAccounts } from './cloud.ts';
@@ -9,10 +9,13 @@ import { BLACK, Position, WHITE, sideOf, kindOf, type Move, type Result, type Si
 import { loadAll, readMoves, storeAll, writeMove, type SavedGame } from './saves.ts';
 import { Piece } from './pieces.tsx';
 import { PuzzleList, PuzzleView, usePuzzles, type Puzzle } from './Puzzles.tsx';
-import { Practice, type Problem } from './Practice.tsx';
-import { Learn } from './learn/Learn.tsx';
-import { RunTab } from './run/Run.tsx';
-import { Credits } from './Credits.tsx';
+import type { Problem } from './Practice.tsx';
+// Each section loads its code only when it is opened, so the first page is quicker.
+const Practice = lazy(() => import('./Practice.tsx').then((m) => ({ default: m.Practice })));
+const Learn = lazy(() => import('./learn/Learn.tsx').then((m) => ({ default: m.Learn })));
+const RunTab = lazy(() => import('./run/Run.tsx').then((m) => ({ default: m.RunTab })));
+const Credits = lazy(() => import('./Credits.tsx').then((m) => ({ default: m.Credits })));
+import { playCalmPlaylist, saveSettings, useSoundSettings } from './run/sound.ts';
 
 type Tab = 'play' | 'puzzles' | 'learn' | 'run' | 'credits';
 const TABS: [Tab, string][] = [['play', 'Play'], ['puzzles', 'Puzzles'], ['learn', 'Learn'], ['run', 'Unlimited roguelike']];
@@ -95,6 +98,7 @@ export function App() {
     } catch { /* only a setting */ }
   }, [dark]);
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
+  const sound = useSoundSettings();
   const [tab, setTab] = useState<Tab>('play');
   const [problems, setProblems] = useState<Problem[] | null>(null);
   useEffect(() => {
@@ -183,6 +187,12 @@ export function App() {
     <label className="switch"><input type="checkbox" checked={contrast} onChange={(e) => setContrast(e.target.checked)} /> High-contrast board</label>
   );
 
+  // Calm lofi in every chess mode. The roguelike chooses its own music, so it is left to it.
+  const runTab = tab === 'run';
+  useEffect(() => {
+    if (!runTab && sound.music) playCalmPlaylist();
+  }, [runTab, sound.music]);
+
   const tabs = (
     <nav className="tabs" aria-label="Sections">
       <span className="brand">Takeback</span>
@@ -193,15 +203,19 @@ export function App() {
           window.scrollTo(0, 0);
         }}>{id === 'run' ? <><span className="long">Unlimited </span>roguelike</> : label}</button>
       ))}
+      <span className="sound-settings">
+        <button type="button" className="mute" aria-pressed={!sound.music} onClick={() => saveSettings({ ...sound, music: !sound.music })}>{sound.music ? 'Mute music' : 'Music off'}</button>
+        <button type="button" className="mute" aria-pressed={!sound.sounds} onClick={() => saveSettings({ ...sound, sounds: !sound.sounds })}>{sound.sounds ? 'Mute sounds' : 'Sounds off'}</button>
+      </span>
       <button type="button" className="theme" aria-pressed={dark} onClick={() => setDark(!dark)}>{dark ? 'Dark mode: on' : 'Dark mode: off'}</button>
       <button type="button" className="source" aria-current={tab === 'credits' ? 'page' : undefined} onClick={() => { setPuzzle(null); setTab('credits'); window.scrollTo(0, 0); }}>Credits</button>
     </nav>
   );
   // One header for every section, above the board, so on a phone it is the first thing on the page.
-  const page = (content: ReactNode) => <div className="app"><header className="site-head">{tabs}</header>{content}</div>;
+  const page = (content: ReactNode) => <div className="app"><header className="site-head">{tabs}</header><Suspense fallback={<main />}>{content}</Suspense></div>;
 
   if (tab === 'credits') return page(<Credits />);
-  if (tab === 'run') return <div className="app"><RunTab tabs={tabs} dark={dark} /></div>;
+  if (tab === 'run') return <div className="app"><Suspense fallback={<header className="site-head">{tabs}</header>}><RunTab tabs={tabs} dark={dark} /></Suspense></div>;
 
   if (tab === 'learn') {
     return page(

@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { RunAccount } from '../Account.tsx';
 import { Board } from '../Board.tsx';
+import { PieceSkins } from '../PieceSkins.tsx';
 import { hasAccounts, pullProgress, pushProgress, watchAccount } from '../cloud.ts';
 import { askRunMove } from '../computer.ts';
 import { STYLES } from '../engine/player.ts';
@@ -12,7 +13,7 @@ import {
   fightFor, fightOver, isBoss, newRun, owned, positionFor, readMeta, reroll, rerollPrice, reward, room, starsFor, survivors,
   type Fight, type FightRecord, type Meta, type Run,
 } from './run.ts';
-import { loadSettings, play, playFightMusic, playTrack, saveSettings, stopMusic, type SoundSettings } from './sound.ts';
+import { play, playFightMusic, playTrack, stopMusic, useSoundSettings } from './sound.ts';
 
 const kinds = (powers: number) => [1, 2, 3, 4, 5, 6].filter((k) => powers & (1 << k));
 
@@ -221,8 +222,7 @@ export function RunTab({ tabs, dark }: { tabs: ReactNode; dark: boolean }) {
   const [summary, setSummary] = useState<{ stars: number; run: Run } | null>(null);
   const [home, setHome] = useState(true); // the roguelike's own home: start, continue, upgrades, stats
   const [fighting, setFighting] = useState(false);
-  const [sound, setSound] = useState<SoundSettings>(loadSettings);
-  const [heard, setHeard] = useState(false); // browsers only play sound after a click
+  const sound = useSoundSettings();
 
   useEffect(() => store(META, meta), [meta]);
   useEffect(() => store(RUN, saved), [saved]);
@@ -281,12 +281,11 @@ export function RunTab({ tabs, dark }: { tabs: ReactNode; dark: boolean }) {
   // Each level has its own lofi, uptempo for a boss; the calm screens play the arcade tracks. It stops when the tab is left.
   const calm = home || !run ? TRACKS.home : run.shop || (run.won && !run.cheered) ? TRACKS.shop : null;
   useEffect(() => {
-    if (!heard || !sound.music) stopMusic();
+    if (!sound.music) stopMusic();
     else if (calm) playTrack(calm);
     else if (run) playFightMusic(run.level, chapterIndex, isBoss(run.level));
-  }, [heard, sound.music, calm, run?.level, chapterIndex]);
+  }, [sound.music, calm, run?.level, chapterIndex]);
   useEffect(() => () => stopMusic(), []);
-  const click = () => setHeard(true);
 
   const finish = (ended: Run) => {
     setMeta((m) => countRun(m, ended));
@@ -304,8 +303,8 @@ export function RunTab({ tabs, dark }: { tabs: ReactNode; dark: boolean }) {
   if (home || !run) {
     screen = <Home meta={meta} run={run} summary={summary} difficulty={difficulty} onDifficulty={setDifficulty}
       onUpgrade={(id) => { const next = buyUpgrade(meta, id); if (next) { setMeta(next); play('buy'); } }}
-      onStart={() => { click(); setSummary(null); setSaved({ run: newRun(difficulty, meta), moves: [] }); setHome(false); }}
-      onContinue={() => { click(); setSummary(null); setHome(false); setFighting((saved?.moves.length ?? 0) > 0); }}
+      onStart={() => { setSummary(null); setSaved({ run: newRun(difficulty, meta), moves: [] }); setHome(false); }}
+      onContinue={() => { setSummary(null); setHome(false); setFighting((saved?.moves.length ?? 0) > 0); }}
       onAbandon={() => run && finish({ ...run, over: true })} />;
   } else if (run.won && !run.cheered) {
     screen = <Victory run={run} onEnd={() => finish(run)} onContinue={() => setSaved({ run: { ...run, cheered: true }, moves: [] })} />;
@@ -314,7 +313,7 @@ export function RunTab({ tabs, dark }: { tabs: ReactNode; dark: boolean }) {
       onRun={(next) => { setSaved({ run: next, moves: [] }); play(next.coins < run.coins ? 'buy' : 'coin'); }}
       onLeave={() => setSaved({ run: { ...run, shop: null }, moves: [] })} />;
   } else if (!fighting) {
-    screen = <Before run={run} onQuit={quit} onFight={() => { click(); setFighting(true); if (fight?.boss) play('boss'); }} />;
+    screen = <Before run={run} onQuit={quit} onFight={() => { setFighting(true); if (fight?.boss) play('boss'); }} />;
   } else {
     screen = <FightView key={`${run.level}-${run.hearts}`} run={run} moves={saved!.moves} meta={meta} onQuit={quit}
       onMoves={(moves) => setSaved({ run, moves })}
@@ -326,22 +325,10 @@ export function RunTab({ tabs, dark }: { tabs: ReactNode; dark: boolean }) {
       }} />;
   }
 
-  const toggle = (key: keyof SoundSettings) => {
-    const next = { ...sound, [key]: !sound[key] };
-    setSound(next);
-    saveSettings(next);
-    click();
-  };
-  // On every roguelike screen, since the music plays on all of them.
-  const settings = (
-    <div className="sound-settings">
-      <button type="button" className="mute" aria-pressed={!sound.music} onClick={() => toggle('music')}>{sound.music ? 'Mute music' : 'Music off'}</button>
-      <button type="button" className="mute" aria-pressed={!sound.sounds} onClick={() => toggle('sounds')}>{sound.sounds ? 'Mute sounds' : 'Sounds off'}</button>
-    </div>
-  );
   return (
-    <div className="run" style={style}>
-      <header className="run-head">{tabs}{settings}</header>
+    <div className={`run skin-${home || !run ? 0 : chapterIndex}`} style={style}>
+      <PieceSkins />
+      <header className="run-head">{tabs}</header>
       {fighting && run && !home ? screen : <main className="run-stage">{screen}</main>}
     </div>
   );
@@ -535,15 +522,14 @@ function FightView({ run, moves, meta, onMoves, onDone, onQuit }: {
       (move) => report.current([...moves, move]));
   }, [over, position, fight, run.powers, moves]);
 
-  // A sound for each move: what it did, and how the fight ended.
-  const heardMoves = useRef(moves.length);
+  // The board sounds each move; the end of the fight gets its own sound once the last move's has played.
+  const ended = useRef(Boolean(over));
   useEffect(() => {
-    if (moves.length <= heardMoves.current) return;
-    heardMoves.current = moves.length;
-    if (over) play(over.outcome === 'won' ? 'win' : 'lose');
-    else if (position.inCheck()) play('check');
-    else play(position.past.at(-1)?.captured ? 'capture' : 'move');
-  }, [moves.length, over, position]);
+    if (!over || ended.current) return;
+    ended.current = true;
+    const later = setTimeout(() => play(over.outcome === 'won' ? 'win' : 'lose'), 900);
+    return () => clearTimeout(later);
+  }, [over]);
 
   const left = over ? survivors(position) : [];
   const lostPieces = run.army.length - (over ? left.length : run.army.length);
@@ -555,6 +541,7 @@ function FightView({ run, moves, meta, onMoves, onDone, onQuit }: {
   return (
     <main className={[entering && 'entering', fight.boss && `boss-${fight.boss.id}`].filter(Boolean).join(' ')}>
       {entering && fight.boss && <div className="boss-intro" aria-hidden="true"><span>{fight.boss.name}</span></div>}
+      {entering && !fight.boss && <div className="level-intro" aria-hidden="true"><span>Level {run.level}</span><small>{chapterOf(run.level).name}</small></div>}
       <Board position={position} view={WHITE} lastMove={moves[moves.length - 1]} moves={legal} onMove={(m) => onMoves([...moves, m])} />
       <section className="side run-side" aria-label="Fight">
         <Readouts run={run} />
