@@ -11,7 +11,7 @@ import { Piece } from '../pieces.tsx';
 import {
   BOSSES, CHAPTERS, DIFFICULTIES, FINAL, NAMES, POWER_TEXT, UPGRADES, afterFight, buy, buyUpgrade, chapterOf, countFight, countRun,
   fightFor, fightOver, isBoss, newRun, owned, positionFor, readMeta, reroll, rerollPrice, reward, room, starsFor, survivors,
-  type Fight, type FightRecord, type Meta, type Run,
+  mergeMeta, type Fight, type FightRecord, type Meta, type Run,
 } from './run.ts';
 import { play, playFightMusic, playTrack, stopMusic, useSoundSettings } from './sound.ts';
 
@@ -233,6 +233,7 @@ export function RunTab({ tabs, dark }: { tabs: ReactNode; dark: boolean }) {
   // Only a real difference counts as a change: not opening the page, and not a copy that just came from the account.
   const known = useRef(JSON.stringify([meta, saved]));
   const synced = useRef(false);
+  const [choice, setChoice] = useState<Saved | null>(null); // the account's run, when it differs from this browser's
   useEffect(() => {
     const now = JSON.stringify([meta, saved]);
     if (now === known.current) return;
@@ -251,13 +252,16 @@ export function RunTab({ tabs, dark }: { tabs: ReactNode; dark: boolean }) {
     synced.current = false;
     if (!email) return;
     void pullProgress<Synced>().then((theirs) => {
-      if (theirs?.meta && Date.parse(theirs.updated) > Date.parse(stamp)) {
-        const copy = readMeta(theirs.meta);
-        known.current = JSON.stringify([copy, theirs.saved ?? null]);
-        setMeta(copy);
-        setSaved(theirs.saved ?? null);
-        setStamp(theirs.updated);
-        store(STAMP, theirs.updated);
+      if (theirs?.meta) {
+        // Stars, upgrades and stats merge, so nothing earned on another device is lost. Two different runs in
+        // progress can't be merged, so the player chooses between them on the roguelike's home.
+        setMeta((mine) => mergeMeta(mine, readMeta(theirs.meta)));
+        const other = theirs.saved ?? null;
+        setSaved((mine) => {
+          if (!mine) return other;
+          if (other && JSON.stringify(other) !== JSON.stringify(mine)) setChoice(other);
+          return mine;
+        });
         setHome(true);
         setFighting(false);
       }
@@ -301,7 +305,8 @@ export function RunTab({ tabs, dark }: { tabs: ReactNode; dark: boolean }) {
 
   let screen: ReactNode;
   if (home || !run) {
-    screen = <Home meta={meta} run={run} summary={summary} difficulty={difficulty} onDifficulty={setDifficulty}
+    screen = <Home meta={meta} run={run} summary={summary}
+      choice={choice?.run ?? null} onChoose={(keepAccount) => { if (keepAccount && choice) setSaved(choice); setChoice(null); }} difficulty={difficulty} onDifficulty={setDifficulty}
       onUpgrade={(id) => { const next = buyUpgrade(meta, id); if (next) { setMeta(next); play('buy'); } }}
       onStart={() => { setSummary(null); setSaved({ run: newRun(difficulty, meta), moves: [] }); setHome(false); }}
       onContinue={() => { setSummary(null); setHome(false); setFighting((saved?.moves.length ?? 0) > 0); }}
@@ -365,8 +370,9 @@ function Stats({ meta }: { meta: Meta }) {
   );
 }
 
-function Home({ meta, run, summary, difficulty, onDifficulty, onUpgrade, onStart, onContinue, onAbandon }: {
-  meta: Meta; run: Run | null; summary: { stars: number; run: Run } | null; difficulty: number; onDifficulty: (d: number) => void;
+function Home({ meta, run, summary, choice, onChoose, difficulty, onDifficulty, onUpgrade, onStart, onContinue, onAbandon }: {
+  meta: Meta; run: Run | null; summary: { stars: number; run: Run } | null; choice: Run | null; onChoose: (keepAccount: boolean) => void;
+  difficulty: number; onDifficulty: (d: number) => void;
   onUpgrade: (id: string) => void; onStart: () => void; onContinue: () => void; onAbandon: () => void;
 }) {
   const [sure, setSure] = useState(false);
@@ -380,6 +386,16 @@ function Home({ meta, run, summary, difficulty, onDifficulty, onUpgrade, onStart
         <div className="last-run" role="status">
           <h2>{summary.run.won ? 'You beat the King.' : `Your run ended at level ${summary.run.level}.`}</h2>
           <p>{summary.run.bosses} {summary.run.bosses === 1 ? 'boss' : 'bosses'} beaten on {DIFFICULTIES[summary.run.difficulty].name.toLowerCase()}. You earned <b>{summary.stars} {summary.stars === 1 ? 'star' : 'stars'}</b>. Spend them on lasting upgrades below, then start again.</p>
+        </div>
+      )}
+      {choice && run && (
+        <div className="last-run" role="alert">
+          <h2>Two runs in progress</h2>
+          <p>This browser has a run on {DIFFICULTIES[run.difficulty].name.toLowerCase()} at level {run.level}. Your account has one on {DIFFICULTIES[choice.difficulty].name.toLowerCase()} at level {choice.level}. Your stars, upgrades and stats from both are already kept. Which run do you want to carry on?</p>
+          <div className="row">
+            <button type="button" className="go" onClick={() => onChoose(false)}>Level {run.level}, from this browser</button>
+            <button type="button" className="quiet" onClick={() => onChoose(true)}>Level {choice.level}, from the account</button>
+          </div>
         </div>
       )}
       {run ? (

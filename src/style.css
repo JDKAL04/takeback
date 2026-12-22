@@ -31,9 +31,11 @@ main { display: grid; grid-template-columns: var(--board) minmax(18rem, 24rem); 
 .square.target::after { content: ''; position: absolute; inset: 36%; border-radius: 50%; background: var(--table); opacity: 0.75; }
 .square.takes::after { content: ''; position: absolute; inset: 4%; border-radius: 50%; border: clamp(4px, 0.9vmin, 8px) solid var(--table); opacity: 0.75; }
 .square.check::before { content: ''; position: absolute; inset: 0; opacity: 1; background: repeating-linear-gradient(45deg, var(--table) 0 10%, var(--mark) 10% 20%); }
-.rank, .file { position: absolute; font-size: clamp(0.6rem, 1.7vmin, 0.85rem); font-weight: 650; line-height: 1; z-index: 1; }
-.rank { left: 5%; top: 5%; }
-.file { right: 6%; bottom: 5%; }
+.coord { font-size: clamp(0.6rem, 1.7vmin, 0.85rem); font-weight: 650; line-height: 1; z-index: 1; pointer-events: none; }
+.coord.on-light { color: #8a3422; }
+.coord.on-dark { color: #ffdcb8; }
+.rank { align-self: start; justify-self: start; margin: 5% 0 0 5%; }
+.file { align-self: end; justify-self: end; margin: 0 6% 5% 0; }
 .holder { position: absolute; inset: 4%; display: block; z-index: 1; }
 .lifted .holder { opacity: 0.25; }
 .piece { display: block; width: 100%; height: 100%; }
@@ -122,8 +124,8 @@ button:disabled { opacity: 0.45; cursor: default; }
   --black: #0b0b0f;
   --mark: #ffd21f;
 }
-[data-contrast] .square.light { color: #1d2a3d; }
-[data-contrast] .square.dark { color: #ffffff; }
+[data-contrast] .square.light, [data-contrast] .coord.on-light { color: #1d2a3d; }
+[data-contrast] .square.dark, [data-contrast] .coord.on-dark { color: #ffffff; }
 [data-contrast] .square.last::before { opacity: 1; background: none; box-shadow: inset 0 0 0 clamp(3px, 0.8vmin, 6px) var(--black); }
 [data-contrast] .piece.white .shape { stroke-width: 6; }
 [data-contrast] .piece.black .shape { stroke-width: 4; }

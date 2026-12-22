@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BLACK, KNIGHT, PAWN, Position, QUEEN, WHITE } from '../src/engine/position.ts';
 import {
-  BOSSES, CHAPTERS, DIFFICULTIES, FINAL, afterFight, buy, buyUpgrade, chapterOf, fightFor, fightOver, isBoss, newMeta, newRun,
+  BOSSES, CHAPTERS, DIFFICULTIES, FINAL, afterFight, mergeMeta, buy, buyUpgrade, chapterOf, fightFor, fightOver, isBoss, newMeta, newRun,
   positionFor, room, setUp, skillFor, starsFor, strengthAt, survivors,
 } from '../src/run/run.ts';
 import { songFor } from '../src/run/sound.ts';
@@ -84,6 +84,17 @@ describe('the run', () => {
     expect(fightOver(new Position('k4/1p3/5/5/K4 w - - 0 1'))?.outcome).toBe('lost');
     expect(fightOver(new Position('k4/1p3/5/1P3/K4 w - - 0 1'))).toBeNull();
     expect(fightOver(new Position('1k3/5/1Q3/2K2/5 w - - 0 1'))?.outcome).toBe('won'); // only the white king's side has pieces left
+  });
+
+  it('merging two copies of progress keeps the most of everything and loses nothing', () => {
+    const phone = { ...newMeta(), stars: 12, upgrades: { pawn: 2 }, runs: 5, stats: { ...newMeta().stats, fightsWon: 40, bestBy: [20, 0, 0, 0, 0] } };
+    const laptop = { ...newMeta(), stars: 3, upgrades: { pawn: 1, heart: 1 }, runs: 2, stats: { ...newMeta().stats, fightsWon: 9, bestBy: [4, 7, 0, 0, 0] } };
+    const both = mergeMeta(laptop, phone);
+    expect(both.stars).toBe(12);
+    expect(both.upgrades).toEqual({ pawn: 2, heart: 1 });
+    expect(both.runs).toBe(5);
+    expect(both.stats.fightsWon).toBe(40);
+    expect(both.stats.bestBy).toEqual([20, 7, 0, 0, 0]);
   });
 
   it('every boss has a personality, a power and an army that fits its board', () => {

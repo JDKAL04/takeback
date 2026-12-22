@@ -115,6 +115,28 @@ export interface Meta {
   updated: string;
 }
 export const newMeta = (): Meta => ({ stars: 0, upgrades: {}, best: 0, runs: 0, wins: 0, stats: newStats(), updated: new Date(0).toISOString() });
+/**
+ * Two copies of the same player's progress, from this browser and from the account, into one. Each copy may hold
+ * runs the other never saw, and both hold the runs they share, so every number takes the larger of the two rather
+ * than the sum; upgrades keep the higher level of each.
+ */
+export function mergeMeta(a: Meta, b: Meta): Meta {
+  const max = (x: number, y: number) => Math.max(x ?? 0, y ?? 0);
+  const upgrades = { ...a.upgrades };
+  for (const [id, level] of Object.entries(b.upgrades)) upgrades[id] = max(upgrades[id], level);
+  const stats = { ...a.stats };
+  for (const key of Object.keys(b.stats) as (keyof Stats)[]) {
+    const mine = a.stats[key];
+    const theirs = b.stats[key];
+    if (Array.isArray(mine) && Array.isArray(theirs)) (stats[key] as number[]) = mine.map((v, i) => max(v, theirs[i]));
+    else (stats[key] as number) = max(mine as number, theirs as number);
+  }
+  return {
+    stars: max(a.stars, b.stars), upgrades, best: max(a.best, b.best), runs: max(a.runs, b.runs), wins: max(a.wins, b.wins), stats,
+    updated: new Date().toISOString(),
+  };
+}
+
 /** A saved copy from before there were stats gets them filled in. */
 export const readMeta = (saved: Partial<Meta> | null): Meta => ({ ...newMeta(), ...saved, stats: { ...newStats(), ...saved?.stats } });
 

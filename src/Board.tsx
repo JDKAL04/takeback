@@ -139,11 +139,9 @@ export function Board({ position, view, lastMove, moves, onMove }: Props) {
         return (
           <button
             key={sq} type="button" className={`square ${state}`} data-square={sq} aria-label={label} tabIndex={sq === focus ? 0 : -1}
-            style={{ '--n': row + column, '--r': row, '--c': column } as CSSProperties}
+            style={{ '--n': row + column, '--r': row, '--c': column, gridRow: row + 1, gridColumn: column + 1 } as CSSProperties}
             onFocus={() => setFocus(sq)} onClick={() => press(sq)} onPointerDown={(e) => pickUp(e, sq)}
           >
-            {file === files[0] && <span className="rank" aria-hidden="true">{rank + 1}</span>}
-            {rank === order[size - 1] && <span className="file" aria-hidden="true">{'abcdefgh'[file]}</span>}
             {taken?.sq === sq && <span key={`taken-${position.past.length}`} className="taken" aria-hidden="true"><Piece piece={taken.piece} /></span>}
             {piece > 0 && (
               <span key={arrived ? `${lastMove}-${position.past.length}` : 'still'} className={arrived && slide ? 'holder slides' : 'holder'} style={arrived ? slide : undefined}>
@@ -154,6 +152,13 @@ export function Board({ position, view, lastMove, moves, onMove }: Props) {
           </button>
         );
       }))}
+      {/* Coordinates sit over the squares, not inside them, so each square's spoken name is just its name. */}
+      {order.map((rank, row) => (
+        <span key={`r${rank}`} className={`coord rank ${(files[0] + rank) % 2 ? 'on-light' : 'on-dark'}`} aria-hidden="true" style={{ gridRow: row + 1, gridColumn: 1 }}>{rank + 1}</span>
+      ))}
+      {files.map((file, column) => (
+        <span key={`f${file}`} className={`coord file ${(file + order[size - 1]) % 2 ? 'on-light' : 'on-dark'}`} aria-hidden="true" style={{ gridRow: size, gridColumn: column + 1 }}>{'abcdefgh'[file]}</span>
+      ))}
       {dragging >= 0 && <div className="ghost" ref={ghost}><Piece piece={position.board[dragging]} /></div>}
       {choice.length > 0 && (
         <div className="promote" role="dialog" aria-label="What should the pawn become?">
