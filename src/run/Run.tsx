@@ -17,20 +17,42 @@ import { play, playFightMusic, playTrack, stopMusic, useSoundSettings } from './
 
 const kinds = (powers: number) => [1, 2, 3, 4, 5, 6].filter((k) => powers & (1 << k));
 
-/** The rules that matter for this one fight, kept beside the board while it is played. */
-function rulesFor(fight: Fight, run: Run): string[] {
+/** The rules of one fight: first what is special about this one, then what holds in every fight. */
+function rulesFor(fight: Fight, run: Run): { special: string[]; common: string[] } {
   const { size } = fight;
-  return [
-    `A ${size} by ${size} board. You are white and move first.`,
-    'You win by checkmate, or by taking every piece except the king.',
-    `A loss or a draw costs a heart (you have ${run.hearts}), and you play this fight again with your army as it was.`,
-    size === 8 ? 'Castling works as usual.' : 'No castling on a board this small.',
-    size >= 6 ? 'Pawns may step two squares on their first move.' : 'Pawns only ever step one square.',
-    `Pawns that reach the far row become any piece you choose, and stay that piece for the rest of the run.`,
-    ...kinds(fight.enemyPowers).map((k) => `The computer's power: ${POWER_TEXT[k].replace('Your king', 'Its king')}`),
-    ...kinds(run.powers).map((k) => `Your power: ${POWER_TEXT[k]}`),
-    `Pieces you lose here are gone for the rest of the run. A win pays ${reward(run.level)} coins.`,
-  ];
+  const style = STYLES[fight.style];
+  return {
+    special: [
+      `${size === 8 ? "An" : "A"} ${size} by ${size} board.`,
+      ...(size === 8 ? [] : ['No castling on a board this small.']),
+      ...(size >= 6 ? [] : ['Pawns only ever step one square.']),
+      ...kinds(fight.enemyPowers).map((k) => `The computer's power: ${POWER_TEXT[k].replace('Your king', 'Its king')}`),
+      ...kinds(run.powers).map((k) => `Your power: ${POWER_TEXT[k]}`),
+      `Its personality is ${style.name}: ${style.about} How to beat it: ${style.tip}`,
+      `A win pays ${reward(run.level)} coins.`,
+    ],
+    common: [
+      'You are white and move first.',
+      'You win by checkmate, or by taking every piece except the king.',
+      `A loss or a draw costs a heart (you have ${run.hearts}), and you play this fight again with your army as it was.`,
+      ...(size === 8 ? ['Castling works as usual.'] : []),
+      ...(size >= 6 ? ['Pawns may step two squares on their first move.'] : []),
+      'Pawns that reach the far row become any piece you choose, and stay that piece for the rest of the run.',
+      'Pieces you lose are gone for the rest of the run.',
+    ],
+  };
+}
+
+function Rules({ fight, run }: { fight: Fight; run: Run }) {
+  const { special, common } = rulesFor(fight, run);
+  return (
+    <section className="fight-rules">
+      <h2>What is different in this fight</h2>
+      <ul className="rules special">{special.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+      <h3>The usual rules</h3>
+      <ul className="rules common">{common.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+    </section>
+  );
 }
 
 /** CC0 chiptunes by Juhani Junkala, from OpenGameArt (see the credits). */
@@ -125,13 +147,18 @@ function Army({ kinds, black, label }: { kinds: number[]; black?: boolean; label
  * A boss's turning 3D sprite: 16 frames in one strip (made by tools/boss-sprites.py), stepped through with CSS so the
  * page draws nothing itself.
  */
-function BossSprite({ id, size = 'large' }: { id: string; size?: 'large' | 'small' }) {
+function BossSprite({ id, size = 'large' }: { id: string; size?: 'large' | 'medium' }) {
   return (
     <span className={`boss-sprite ${size}`} aria-hidden="true">
-      <img src={`/bosses/${id}.png`} alt="" width={832} height={96} decoding="async" />
+      <img src={`/sprites/${id}.png`} alt="" width={832} height={96} decoding="async" />
     </span>
   );
 }
+
+/** The ordinary fights of a chapter share one sprite: the chapter's piece. */
+const ORDINARY = ['pawn', 'knight', 'bishop', 'rook', 'queen'];
+const spriteFor = (fight: Fight, level: number) =>
+  fight.boss?.id ?? ORDINARY[CHAPTERS.findIndex((c) => c.kind === chapterOf(level).kind)] ?? 'queen';
 
 function Readouts({ run }: { run: Run }) {
   return (
@@ -495,7 +522,8 @@ function Before({ run, onFight, onQuit }: { run: Run; onFight: () => void; onQui
           <p className="soft">Its personality: <b>{STYLES[fight.style].name}</b>. {STYLES[fight.style].about} How to beat it: {STYLES[fight.style].tip}</p>
         </div>
       ) : (
-        <div className="foe">
+        <div className="foe" key={run.level}>
+          <BossSprite id={spriteFor(fight, run.level)} />
           <p>Level {run.level}. The computer's personality: <b>{STYLES[fight.style].name}</b>.</p>
           <p>{STYLES[fight.style].about}</p>
           <p className="soft">How to beat it: {STYLES[fight.style].tip}</p>
@@ -506,7 +534,7 @@ function Before({ run, onFight, onQuit }: { run: Run; onFight: () => void; onQui
         <span className="versus-mark">against</span>
         <Army kinds={fight.enemy} black label="The computer's army" />
       </div>
-      <ul className="rules">{rulesFor(fight, run).map((rule) => <li key={rule}>{rule}</li>)}</ul>
+      <Rules fight={fight} run={run} />
       <div className="row">
         <button type="button" className="go" onClick={onFight}>{fight.boss ? 'Face the boss' : 'Fight'}</button>
         <button type="button" className="quiet" onClick={onQuit}>Save and quit</button>
@@ -575,9 +603,14 @@ function FightView({ run, moves, meta, onMoves, onDone, onQuit }: {
       <section className="side run-side" aria-label="Fight">
         <Readouts run={run} />
         <h1 aria-live="polite">{over ? (over.outcome === 'won' ? 'Won.' : over.outcome === 'drawn' ? 'A draw.' : 'Lost.') : myTurn ? (position.inCheck() ? 'You are in check.' : 'Your move.') : 'Thinking'}</h1>
-        <p className="versus">
-          {fight.boss ? <><BossSprite id={fight.boss.id} size="small" /><b>{fight.boss.name}.</b> {fight.boss.about}</> : <>Level {run.level}. The computer's personality: {STYLES[fight.style].name}.</>}
-        </p>
+        <div className={`foe-head${fight.boss ? ' boss' : ''}`}>
+          <span className="stage"><BossSprite id={spriteFor(fight, run.level)} size="medium" /></span>
+          <div>
+            <p className="eyebrow">{fight.boss ? 'Boss' : `Level ${run.level}, ${chapterOf(run.level).name}`}</p>
+            <p className="foe-name">{fight.boss ? fight.boss.name : STYLES[fight.style].name}</p>
+            <p className="versus">{fight.boss ? fight.boss.about : 'The computer\'s personality for this fight.'}</p>
+          </div>
+        </div>
         {over && next && (
           <div className={`result ${over.outcome}`} role="status">
             {over.outcome === 'won'
@@ -596,11 +629,7 @@ function FightView({ run, moves, meta, onMoves, onDone, onQuit }: {
           <Army kinds={run.army} label="Your army" />
           <Army kinds={fight.enemy} black label="The computer's army" />
         </div>
-        <section className="fight-rules">
-          <h2>This fight</h2>
-          <ul className="rules">{rulesFor(fight, run).map((rule) => <li key={rule}>{rule}</li>)}</ul>
-          <p className="soft"><b>{STYLES[fight.style].name}.</b> {STYLES[fight.style].about} How to beat it: {STYLES[fight.style].tip}</p>
-        </section>
+        <Rules fight={fight} run={run} />
       </section>
     </main>
   );

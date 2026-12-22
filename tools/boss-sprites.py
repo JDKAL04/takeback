@@ -1,10 +1,10 @@
 """
-Builds a turning 3D sprite for each roguelike boss with the sprite-stacking method: each boss is sculpted as a voxel
+Builds a turning 3D sprite for each roguelike boss, and a plainer one for each chapter's ordinary fights, with the sprite-stacking method: each boss is sculpted as a voxel
 model, shaded, then drawn from 16 angles slice by slice (bottom to top, squashed for the camera's tilt, lifted one
 pixel per slice), outlined once, and saved as one strip of frames that the page plays with CSS.
 
 Usage: python tools/boss-sprites.py <path to the sprite-stacking skill's scripts folder> [preview.png]
-Writes public/bosses/<boss id>.png. Needs Pillow and NumPy.
+Writes public/sprites/<boss id>.png and public/sprites/<piece>.png. Needs Pillow and NumPy.
 """
 import math
 import sys
@@ -21,7 +21,7 @@ H = 52              # slices
 FRAMES = 16
 SQUASH = 0.75       # camera tilt
 FRAME_W, FRAME_H = 52, 96
-OUT = Path(__file__).resolve().parent.parent / 'public' / 'bosses'
+OUT = Path(__file__).resolve().parent.parent / 'public' / 'sprites'
 C = (W - 1) * 0.5   # turning centre, symmetric so the model does not wobble
 
 
@@ -144,6 +144,79 @@ def walking_king():
     return v
 
 
+# The ordinary fights of each chapter: plainer pieces in the colours of that chapter's enemy set.
+def plain_pawn(body, trim):
+    v = VoxelVolume(W, L, H)
+    base(v, body, trim)
+    turned([10, 9, 9, 8, 8, 7, 7, 6, 6, 6, 6, 6, 6, 6], v, body, 6)
+    v.cyl_z(C, C, 9, 20, 21, trim)
+    v.ellipsoid(C, C, 30, 9, 9, 9, body)
+    return v
+
+
+def plain_knight(body, trim):
+    v = VoxelVolume(W, L, H)
+    base(v, body, trim)
+    turned([10, 9, 9, 9, 8, 8, 8], v, body, 6)
+    v.tapered_limb((C, C - 2, 12), (C, C + 1, 32), 8, 6, body)
+    v.tapered_limb((C, C + 1, 31), (C, C + 11, 25), 6, 4, body)
+    v.ellipsoid(C, C + 11, 25, 4, 3, 4, body)
+    for side in (-3, 3):
+        v.box(C + side - 1, C + side + 1, C - 1, C + 1, 36, 40, body)
+        v.box(C + side * 1.9 - 0.5, C + side * 1.9 + 0.5, C + 6, C + 7, 29, 30, trim)
+    return v
+
+
+def plain_bishop(body, trim):
+    v = VoxelVolume(W, L, H)
+    base(v, body, trim)
+    turned([10, 9, 8, 8, 7, 7, 6, 6, 6, 6, 6, 7, 8, 9], v, body, 6)
+    v.cyl_z(C, C, 10, 20, 21, trim)
+    v.ellipsoid(C, C, 30, 8, 8, 10, body)
+    for z in range(25, 37):
+        x = C - 4 + (z - 25) * 0.6
+        v.box(x - 0.6, x + 0.6, 0, L - 1, z, z, (0, 0, 0), fill=False)
+    v.ellipsoid(C, C, 41, 2.5, 2.5, 2.5, trim)
+    return v
+
+
+def plain_rook(body, trim):
+    v = VoxelVolume(W, L, H)
+    base(v, body, trim)
+    v.cyl_z(C, C, 10, 6, 30, body)
+    v.cyl_z(C, C, 12, 31, 37, body)
+    v.cyl_z(C, C, 8, 32, 37, (0, 0, 0), fill=False)
+    for k in range(4):
+        a = k * math.pi / 2 + math.pi / 4
+        x, y = C + math.cos(a) * 11, C + math.sin(a) * 11
+        v.box(x - 1.8, x + 1.8, y - 1.8, y + 1.8, 35, 37, (0, 0, 0), fill=False)
+    v.cyl_z(C, C, 11, 29, 30, trim)
+    return v
+
+
+def plain_queen(body, trim):
+    v = VoxelVolume(W, L, H)
+    base(v, body, trim)
+    turned([11, 10, 9, 8, 8, 7, 7, 6, 6, 6, 6, 6, 6, 7, 7, 8, 9, 10], v, body, 6)
+    v.cyl_z(C, C, 11, 24, 25, trim)
+    v.cyl_z(C, C, 9, 26, 30, body)
+    for k in range(6):
+        a = k * math.pi / 3
+        x, y = C + math.cos(a) * 8.5, C + math.sin(a) * 8.5
+        v.ellipsoid(x, y, 33, 1.6, 1.6, 2.6, trim)
+    v.ellipsoid(C, C, 33, 5, 5, 3.5, body)
+    v.ellipsoid(C, C, 38, 2.2, 2.2, 2.2, trim)
+    return v
+
+
+ORDINARY = {
+    'pawn': lambda: plain_pawn(rgb('#5a4f78'), rgb('#efe2c8')),
+    'knight': lambda: plain_knight(rgb('#2f7680'), rgb('#f2c08f')),
+    'bishop': lambda: plain_bishop(rgb('#5566b0'), rgb('#d6e4f5')),
+    'rook': lambda: plain_rook(rgb('#7a7e86'), rgb('#ece6da')),
+    'queen': lambda: plain_queen(rgb('#8a3a72'), rgb('#e8c15a')),
+}
+
 BOSSES = {'rank': rank_and_file, 'stable': stable_master, 'fianchetto': fianchetto,
           'castellan': castellan, 'amazon': amazon, 'walking': walking_king}
 
@@ -181,7 +254,7 @@ def render(volume, turn):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     previews = []
-    for name, build in BOSSES.items():
+    for name, build in {**BOSSES, **ORDINARY}.items():
         volume = build()
         volume.shade_surface()
         frames = [render(volume, i * 2 * math.pi / FRAMES) for i in range(FRAMES)]
