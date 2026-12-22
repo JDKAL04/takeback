@@ -4,6 +4,7 @@ import { RunAccount } from '../Account.tsx';
 import { Board } from '../Board.tsx';
 import { NowPlaying } from '../NowPlaying.tsx';
 import { PieceSkins } from '../PieceSkins.tsx';
+import EXPECTED from './expect.json';
 import { hasAccounts, pullProgress, pushProgress, watchAccount } from '../cloud.ts';
 import { askRunMove } from '../computer.ts';
 import { STYLES } from '../engine/player.ts';
@@ -11,7 +12,7 @@ import { BLACK, KING, WHITE, type Move, type Position } from '../engine/position
 import { Piece } from '../pieces.tsx';
 import {
   BOSSES, CHAPTERS, DIFFICULTIES, FINAL, NAMES, POWER_TEXT, UPGRADES, afterFight, buy, buyUpgrade, chapterOf, countFight, countRun,
-  fightFor, fightOver, isBoss, newRun, owned, positionFor, readMeta, reroll, rerollPrice, reward, room, starsFor, survivors,
+  fightFor, fightOver, isBoss, material, moveLimit, trades, newRun, owned, positionFor, readMeta, reroll, rerollPrice, reward, room, starsFor, survivors,
   mergeMeta, type Fight, type FightRecord, type Meta, type Run,
 } from './run.ts';
 import { play, playFightMusic, playTrack, stopMusic, useSoundSettings } from './sound.ts';
@@ -24,7 +25,7 @@ function rulesFor(fight: Fight, run: Run): { special: string[]; common: string[]
   const style = STYLES[fight.style];
   return {
     special: [
-      `${size === 8 ? "An" : "A"} ${size} by ${size} board.`,
+      `${size === 8 ? "An" : "A"} ${size} by ${size} board, and ${moveLimit(size)} moves each. When the moves run out, whoever has done better from trades wins: what you have taken minus what you have lost (pawn 1, knight and bishop 3, rook 5, queen 9). Even trades are a draw.`,
       ...(size === 8 ? [] : ['No castling on a board this small.']),
       ...(size >= 6 ? [] : ['Pawns only ever step one square.']),
       ...kinds(fight.enemyPowers).map((k) => `The computer's power: ${POWER_TEXT[k].replace('Your king', 'Its king')}`),
@@ -34,7 +35,7 @@ function rulesFor(fight: Fight, run: Run): { special: string[]; common: string[]
     ],
     common: [
       'You are white and move first.',
-      'You win by checkmate, or by taking every piece except the king.',
+      'You win at once by checkmate, or by taking every piece except the king.',
       `A loss or a draw costs a heart (you have ${run.hearts}), and you play this fight again with your army as it was.`,
       ...(size === 8 ? ['Castling works as usual.'] : []),
       ...(size >= 6 ? ['Pawns may step two squares on their first move.'] : []),
@@ -478,6 +479,7 @@ function Home({ meta, run, summary, choice, onChoose, difficulty, onDifficulty, 
           </fieldset>
           <button type="button" className="go" onClick={onStart}>Start a run</button>
           <HowItWorks open={meta.runs === 0} />
+          <WhatToExpect />
         </>
       )}
       <p className="soft">Your run saves itself after every move, in this browser and, when you are logged in, to your account. Close the page or use Save and quit at any time, and carry on later, on any device you log in on.</p>
@@ -505,6 +507,47 @@ function Home({ meta, run, summary, choice, onChoose, difficulty, onDifficulty, 
   );
 }
 
+/** Who each difficulty is made for, on Lichess's rating scale. Matches bench/campaign-sim.ts. */
+const MADE_FOR = ['A below-average player, about 900', 'A casual player, about 1300', 'A club player, about 1800', 'A strong player, 2100 or more', 'A strong player, 2100 or more'];
+
+interface Expectation { difficulty: number; players: number; firstRunWins: number; wonBy5: number; wonBy10: number; firstRunLevel: number; lastRunLevel: number }
+const EXPECT = EXPECTED as Expectation[];
+
+/** What simulated players of each difficulty's rating managed over their first ten runs (bench/campaign-sim.ts). */
+function WhatToExpect() {
+  if (!EXPECT.length) return null;
+  const players = Math.min(...EXPECT.map((e) => e.players));
+  // A few dozen simulated players only give rough numbers, so they are shown rounded to the nearest 5%.
+  const rough = (percent: number) => (percent === 0 ? 'None' : percent === 100 ? 'All' : `About ${Math.max(5, Math.round(percent / 5) * 5)}%`);
+  return (
+    <details className="how expect">
+      <summary>What to expect</summary>
+      <p>The first run is meant to end before the King. What you keep between runs, stars spent on lasting upgrades, is what gets you there. These numbers come from computer stand-ins for players of each rating, {players} per difficulty, each playing their first ten runs: buying in the shop, and spending stars on upgrades between runs. For Hard and Hardest the stand-in thinks less per move than a real 2100 player, about like a 2000 one, to keep the simulation fast.</p>
+      <div className="table-scroll stats">
+        <table className="expect-table">
+          <thead>
+            <tr><th scope="col">Difficulty</th><th scope="col">Made for</th><th scope="col">Beat the King on the first run</th><th scope="col">Had beaten it by the 5th run</th><th scope="col">By the 10th run</th><th scope="col">A first run usually ends at</th><th scope="col">A 10th run usually ends at</th></tr>
+          </thead>
+          <tbody>
+            {EXPECT.map((e) => (
+              <tr key={e.difficulty}>
+                <th scope="row">{DIFFICULTIES[e.difficulty].name}</th>
+                <td>{MADE_FOR[e.difficulty]}</td>
+                <td>{rough(e.firstRunWins)}</td>
+                <td>{rough(e.wonBy5)}</td>
+                <td>{rough(e.wonBy10)}</td>
+                <td>Level {e.firstRunLevel}</td>
+                <td>{e.lastRunLevel > FINAL ? 'Past the King' : `Level ${e.lastRunLevel}`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="soft">Real people play differently from these stand-ins, and {players} players per difficulty only give a rough picture, so the numbers are rounded. To repeat them, see bench/campaign-sim.ts.</p>
+    </details>
+  );
+}
+
 function HowItWorks({ open }: { open: boolean }) {
   return (
     <details className="how" open={open}>
@@ -513,7 +556,7 @@ function HowItWorks({ open }: { open: boolean }) {
         <li><b>Fifty fights in a row.</b> You play white against the computer. Levels 1 to 10 are pawns, 11 to 20 knights, 21 to 30 bishops, 31 to 40 rooks, 41 to 49 queens, and level 50 is the King.</li>
         <li><b>The board grows.</b> Pawns fight on 5 by 5, knights and bishops on 6 by 6, rooks on 7 by 7, queens and the King on the full 8 by 8. On the small boards there is no castling, and on 5 by 5 pawns can't step two squares.</li>
         <li><b>Your army carries over.</b> You start with your king, two pawns and a knight. A piece taken in a fight is gone for the rest of the run. A pawn that reaches the far row becomes a new piece and stays one.</li>
-        <li><b>Winning a fight.</b> Checkmate the computer's king, or take every piece it has except the king.</li>
+        <li><b>Winning a fight.</b> Checkmate the computer's king, or take every piece it has except the king. Fights are short: each side gets a set number of moves (20 on 5 by 5, up to 35 on the full board). When they run out, whoever has done better from trades wins: what you have taken minus what you have lost, counting pawn 1, knight and bishop 3, rook 5, queen 9. A pawn you promote counts for you. Even trades are a draw. Bosses bring bigger armies, but only the trades count.</li>
         <li><b>Losing a fight.</b> A loss or a draw costs a heart, and you play the same fight again with your army as it was before. With no hearts left, the run is over.</li>
         <li><b>Bosses.</b> Levels 10, 20, 30, 40, 49 and 50 are bosses. Each has a personality and a power: {Object.values(BOSSES).map((b) => b.name).join(', ')}. The screen before each fight says what is coming.</li>
         <li><b>Coins and the shop.</b> Every win pays coins. Between fights you can buy pieces (as many as fit on your two home rows), powers that change how one kind of your pieces moves, and extra hearts, or skip the shop and keep your coins. Fights pay more as the run goes on, and the shop's prices rise with them, chapter by chapter.</li>
@@ -580,7 +623,10 @@ function FightView({ run, moves, meta, onMoves, onDone, onQuit }: {
     for (const move of moves) p.make(move);
     return p;
   }, [fight, run.powers, moves]);
-  const over = useMemo(() => fightOver(position), [position]);
+  const start = useMemo(() => material(positionFor(fight, run.powers)), [fight, run.powers]);
+  const over = useMemo(() => fightOver(position, moves.length, start), [position, moves.length, start]);
+  const limit = moveLimit(fight.size);
+  const score = trades(position, start);
   const [entering, setEntering] = useState(moves.length === 0);
   const [giveUp, setGiveUp] = useState(false);
   useEffect(() => {
@@ -629,6 +675,12 @@ function FightView({ run, moves, meta, onMoves, onDone, onQuit }: {
       <Board position={position} view={WHITE} lastMove={moves[moves.length - 1]} moves={legal} onMove={(m) => onMoves([...moves, m])} />
       <section className="side run-side" aria-label="Fight">
         <Readouts run={run} />
+        {!over && (
+          <p className="move-clock" aria-live="off">
+            <span>Move <b>{Math.min(limit, Math.floor(moves.length / 2) + 1)}</b> of {limit}</span>
+            <span>Trades <b>{score > 0 ? `+${score}` : score}</b>{score > 0 ? ', you lead' : score < 0 ? ', you trail' : ', even'}</span>
+          </p>
+        )}
         <h1 aria-live="polite">{over ? (over.outcome === 'won' ? 'Won.' : over.outcome === 'drawn' ? 'A draw.' : 'Lost.') : myTurn ? (position.inCheck() ? 'You are in check.' : 'Your move.') : 'Thinking'}</h1>
         <div className={`foe-head${fight.boss ? ' boss' : ''}`}>
           <span className="stage"><BossSprite id={spriteFor(fight, run.level)} size="medium" /></span>

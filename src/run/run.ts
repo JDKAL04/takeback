@@ -50,11 +50,11 @@ const CHAPTER_STYLES: Record<number, Style[]> = {
 export interface Difficulty { name: string; hearts: number; from: number; to: number; about: string }
 /** `from` and `to` are the computer's skill at level 1 and level 50, on the 0 to 10 scale of strengthAt. */
 export const DIFFICULTIES: Difficulty[] = [
-  { name: 'Easiest', hearts: 5, from: 0, to: 2.9, about: 'For new players. Five hearts, and the computer stays gentle.' },
-  { name: 'Easy', hearts: 4, from: 0.6, to: 4.5, about: 'Four hearts. Ends a little stronger than casual players.' },
-  { name: 'Normal', hearts: 3, from: 1.5, to: 6.5, about: 'Three hearts. The last bosses play like club players.' },
-  { name: 'Hard', hearts: 2, from: 2.5, to: 8.5, about: 'Two hearts. The end of the run is properly strong.' },
-  { name: 'Hardest', hearts: 1, from: 4, to: 10, about: 'One heart. One loss ends the run.' },
+  { name: 'Easiest', hearts: 5, from: 0, to: 2.5, about: 'For new players. Five hearts, and the computer stays gentle: below a beginner (about 900 on Lichess) all the way.' },
+  { name: 'Easy', hearts: 4, from: 0.6, to: 4.5, about: 'Four hearts. Ends about as strong as a casual player (about 1300 on Lichess).' },
+  { name: 'Normal', hearts: 3, from: 1.5, to: 6.4, about: 'Three hearts. The last bosses play close to a club player (about 1800 on Lichess).' },
+  { name: 'Hard', hearts: 2, from: 2.0, to: 6.2, about: 'Two hearts, so two losses end the run. The computer ends a little stronger than on Normal, with tougher bosses.' },
+  { name: 'Hardest', hearts: 1, from: 2.5, to: 6.8, about: 'One heart: a single loss ends the run. The computer ends near a club player (about 1800 on Lichess), and its last bosses are stronger still.' },
 ];
 
 /** How strong the computer plays at a skill from 0 to 10. 2 is about the Beginner level, 4 Casual, 7 Club. */
@@ -68,10 +68,13 @@ export function strengthAt(skill: number): Strength {
   return { depth: Math.round(depthA + (depthB - depthA) * t), slack: Math.round(slackA + (slackB - slackA) * t) };
 }
 
+/** How much stronger a boss plays than the fights around it. Flat: the harder settings are harder through hearts and the curve. */
+export const BOSS_BONUS = { base: 0.3, perDifficulty: 0 };
+
 export function skillFor(level: number, difficulty: number) {
   const { from, to } = DIFFICULTIES[difficulty];
   const base = level <= FINAL ? from + ((to - from) * (level - 1)) / (FINAL - 1) : to + (level - FINAL) / 15;
-  return base + (isBoss(level) ? 0.3 + difficulty * 0.25 : 0); // bosses step up more on the harder settings
+  return base + (isBoss(level) ? BOSS_BONUS.base + difficulty * BOSS_BONUS.perDifficulty : 0);
 }
 
 // --- Lasting upgrades ---------------------------------------------------------------------------------------------
@@ -366,7 +369,37 @@ export type Outcome = 'won' | 'drawn' | 'lost';
  * Whether a fight is over. Besides checkmate, a side whose king is left alone loses, so that a weak player who has
  * taken everything does not have to find a mate with too few pieces on a small board.
  */
-export function fightOver(position: Position): { outcome: Outcome; by: string } | null {
+/** How many moves each side gets in a fight, by board size. Fights are short: get ahead, and stay ahead. */
+export const MOVE_LIMIT: Record<number, number> = { 5: 20, 6: 25, 7: 30, 8: 35 };
+export const moveLimit = (size: number) => MOVE_LIMIT[size] ?? 35;
+/** Piece values for deciding a fight at the move limit: pawn 1, knight and bishop 3, rook 5, queen 9. */
+const POINTS = [0, 1, 3, 3, 5, 9, 0];
+/** Material on the board for each side, [white, black], in pawns. */
+export function material(position: Position): [number, number] {
+  const sum: [number, number] = [0, 0];
+  for (let sq = 0; sq < 128; sq = (sq + 9) & ~8) {
+    const piece = position.board[sq];
+    if (piece && piece < 16) sum[piece >> 3] += POINTS[piece & 7];
+  }
+  return sum;
+}
+
+/**
+ * What each side has gained from trades since the fight began, in pawns: material now minus material at the start,
+ * so captures count for the taker and a promoted pawn counts for its owner. Bosses start with bigger armies, so the
+ * score at the move limit compares trades, not totals.
+ */
+export function trades(position: Position, start: [number, number]): number {
+  const [mine, theirs] = material(position);
+  return (mine - start[0]) - (theirs - start[1]);
+}
+
+/**
+ * Whether a fight is over, and how. `plies` is the number of moves both sides have made: once each side has made
+ * its full share, whoever has done better from trades wins, and even trades are a draw. `start` is the material at
+ * the start of the fight.
+ */
+export function fightOver(position: Position, plies = 0, start?: [number, number]): { outcome: Outcome; by: string } | null {
   const end = position.result();
   if (end) return { outcome: end.winner === WHITE ? 'won' : end.winner === null ? 'drawn' : 'lost', by: end.by };
   const count = [0, 0];
@@ -376,6 +409,12 @@ export function fightOver(position: Position): { outcome: Outcome; by: string } 
   }
   if (!count[BLACK] && count[WHITE]) return { outcome: 'won', by: 'taking every piece but the king' };
   if (!count[WHITE] && count[BLACK]) return { outcome: 'lost', by: 'losing every piece but the king' };
+  if (start && plies >= 2 * moveLimit(position.size)) {
+    const score = trades(position, start);
+    if (score > 0) return { outcome: 'won', by: `winning the trades when the moves ran out (+${score})` };
+    if (score < 0) return { outcome: 'lost', by: `losing the trades when the moves ran out (${score})` };
+    return { outcome: 'drawn', by: 'even trades when the moves ran out' };
+  }
   return null;
 }
 

@@ -7,7 +7,7 @@
  */
 import { think, type Level } from '../src/engine/player.ts';
 import { WHITE } from '../src/engine/position.ts';
-import { afterFight, buy, fightFor, fightOver, newMeta, newRun, positionFor, survivors, type Outcome, type Run } from '../src/run/run.ts';
+import { afterFight, buy, fightFor, fightOver, material, newMeta, newRun, positionFor, survivors, type Outcome, type Run } from '../src/run/run.ts';
 
 const [difficulty, runs, seed, player = 'beginner'] = process.argv.slice(2);
 const meta = newMeta();
@@ -15,8 +15,9 @@ const meta = newMeta();
 function fight(run: Run): { outcome: Outcome; left: number[] } {
   const setup = fightFor(run);
   const position = positionFor(setup, run.powers);
+  const start = material(position);
   for (let ply = 0; ply < 200; ply++) {
-    const end = fightOver(position);
+    const end = fightOver(position, ply, start);
     if (end) return { outcome: end.outcome, left: survivors(position) };
     const move = position.turn === WHITE
       ? think(position, player as Level).move

@@ -24,7 +24,18 @@ Both run on the same chess engine, written from scratch for this game, as are th
 - **The shop.** Wins pay more as the run goes on, and the shop's prices rise with them. Buy pieces, powers or hearts, or skip it and save your coins.
 - **Stars and upgrades.** Every run, even a short one, earns stars for upgrades that last: a spare pawn, more coins, an extra heart, a better starting piece. Stars and upgrades belong to the difficulty they were earned on, so a harder difficulty starts fresh.
 - **Before each fight**, the rules that are different in this one come first and stand out: board size, both sides' powers, and the computer's personality with a tip for beating it.
-- **Five difficulties.** Each sets the hearts and how strong the computer gets from level 1 to 50. On Easiest, a computer stand-in for a below-average player (the Beginner level, about 900 on Lichess) won 4 of 40 simulated runs. To repeat it, see `bench/run-sim.ts`.
+- **Short fights.** Each fight has a move limit (20 moves each on 5 by 5, up to 35 on 8 by 8). Checkmate, or taking every piece but the king, wins at once; when the moves run out, whoever did better from trades wins (pawn 1, knight and bishop 3, rook 5, queen 9), and even trades are a draw.
+- **Five difficulties.** Each sets the hearts and how strong the computer gets from level 1 to 50. The first run is meant to end before the King; lasting upgrades are what get you there. Computer stand-ins for players of each rating, 40 per difficulty, each played their first ten runs, buying in the shop and spending stars between runs:
+
+  | Difficulty | Made for (Lichess rating) | Beat the King on the first run | By the 5th run | By the 10th run |
+  |---|---|---|---|---|
+  | Easiest | Below average, about 900 | None | About 5% | About 55% |
+  | Easy | Casual, about 1300 | None | About 10% | About 65% |
+  | Normal | Club, about 1800 | None | None | About 35% |
+  | Hard | Strong, 2100+ | None | None | About 50% |
+  | Hardest | Strong, 2100+ | None | None | About 20% |
+
+  For Hard and Hardest the stand-in thinks less per move than a real 2100 player, about like a 2000 one, to keep the simulation fast. Real people play differently, so treat these as rough. To repeat them, see `bench/campaign-sim.ts` and `bench/summarize-campaigns.ts`.
 - **Tested rules.** Small boards and powers are checked against a second, simple version of the rules written only for the tests.
 - **Saves itself.** Your run saves after every move, and Save and quit takes you back to the roguelite's home, where Continue picks it up. Losing a run also takes you there, with what it earned, your lasting upgrades and a table of stats.
 - **A look for every chapter.** Each boss, and each chapter's ordinary fights, has its own turning 3D pixel sprite (sculpted as voxels and rendered from 16 angles by `tools/boss-sprites.py`), name, personality, power, entrance on the board and coloured army, and the pieces change set with every chapter: lacquer, porcelain, stone, gilt, then obsidian and gold.

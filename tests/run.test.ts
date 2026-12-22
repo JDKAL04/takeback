@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BLACK, KNIGHT, PAWN, Position, QUEEN, WHITE } from '../src/engine/position.ts';
 import {
   BOSSES, CHAPTERS, DIFFICULTIES, FINAL, afterFight, mergeMeta, buy, buyUpgrade, chapterOf, fightFor, fightOver, isBoss, newMeta, newRun,
-  positionFor, priceScale, stock, readMeta, rerollPrice, room, setUp, skillFor, starsFor, strengthAt, survivors,
+  material, moveLimit, positionFor, trades, priceScale, stock, readMeta, rerollPrice, room, setUp, skillFor, starsFor, strengthAt, survivors,
 } from '../src/run/run.ts';
 import { songFor } from '../src/run/sound.ts';
 
@@ -116,6 +116,23 @@ describe('the run', () => {
     expect(cut.map((it, i) => full[i].price - it.price)).toEqual(full.map(() => 3));
     const early = { ...at45, level: 3 };
     expect(stock(early, haggler).map((it, i) => stock(early, plain)[i].price - it.price).every((d) => d === 1 || d === 0)).toBe(true);
+  });
+
+  it('a fight ends when the moves run out, won by whoever did better from trades', () => {
+    const now = new Position('k4/1p3/5/1R3/K4 w - - 0 1'); // a rook 5 against a pawn 1, on 5 by 5
+    expect(material(now)).toEqual([5, 1]);
+    expect(moveLimit(5)).toBe(20);
+    // Started rook against rook and pawn: white took the rook (+5), lost nothing.
+    expect(fightOver(now, 39, [5, 6])).toBeNull(); // one move still to play
+    expect(fightOver(now, 40, [5, 6])).toMatchObject({ outcome: 'won' });
+    // A boss that started with far more and lost a little still loses on trades.
+    expect(fightOver(now, 40, [5, 9])).toMatchObject({ outcome: 'won' });
+    // White started with more but traded worse.
+    expect(fightOver(now, 40, [9, 1])).toMatchObject({ outcome: 'lost' });
+    expect(fightOver(now, 40, [5, 1])).toMatchObject({ outcome: 'drawn' });
+    expect(trades(now, [6, 3])).toBe(1);
+    expect(fightOver(now, 40)).toBeNull(); // without a start, only checkmate or a bare king ends it
+    expect([5, 6, 7, 8].map(moveLimit)).toEqual([20, 25, 30, 35]);
   });
 
   it('a fight ends when a king is left alone, as well as by checkmate', () => {

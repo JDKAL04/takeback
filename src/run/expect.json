@@ -1,0 +1,62 @@
+[
+  {
+    "difficulty": 0,
+    "player": "beginner",
+    "players": 40,
+    "runs": 10,
+    "firstRunWins": 0,
+    "wonBy5": 3,
+    "wonBy10": 57,
+    "firstRunLevel": 20,
+    "lastRunLevel": 48,
+    "upgradesBeforeLastRun": 13
+  },
+  {
+    "difficulty": 1,
+    "player": "casual",
+    "players": 40,
+    "runs": 10,
+    "firstRunWins": 0,
+    "wonBy5": 8,
+    "wonBy10": 65,
+    "firstRunLevel": 30,
+    "lastRunLevel": 48,
+    "upgradesBeforeLastRun": 13
+  },
+  {
+    "difficulty": 2,
+    "player": "club",
+    "players": 40,
+    "runs": 10,
+    "firstRunWins": 0,
+    "wonBy5": 0,
+    "wonBy10": 33,
+    "firstRunLevel": 20,
+    "lastRunLevel": 49,
+    "upgradesBeforeLastRun": 13
+  },
+  {
+    "difficulty": 3,
+    "player": "strong",
+    "players": 40,
+    "runs": 10,
+    "firstRunWins": 0,
+    "wonBy5": 0,
+    "wonBy10": 50,
+    "firstRunLevel": 18,
+    "lastRunLevel": 50,
+    "upgradesBeforeLastRun": 13
+  },
+  {
+    "difficulty": 4,
+    "player": "strong",
+    "players": 40,
+    "runs": 10,
+    "firstRunWins": 0,
+    "wonBy5": 0,
+    "wonBy10": 18,
+    "firstRunLevel": 4,
+    "lastRunLevel": 48,
+    "upgradesBeforeLastRun": 13
+  }
+]
