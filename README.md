@@ -34,7 +34,20 @@ Each strength played 40 games against Stockfish 19 (the "lite" version for brows
 | | 2400 | 20 | 3 | 17 | 2400 |
 | | 2700 | 8 | 7 | 25 | 2550 |
 
-In the game, Best takes 2 seconds a move. These numbers are on Stockfish's own scale at very fast speeds, so they show that each level beats the one before. They are not a rating against people. To repeat them, see `bench/match.ts`.
+In the game, Best takes 2 seconds a move. These numbers are on Stockfish's own scale at very fast speeds.
+
+To get closer to ratings against people, each level also played 32 games against [Maia](https://github.com/CSSLab/maia-chess), a program trained on Lichess games to play the move a person of a given rating would play.
+
+| Level | Against Maia | Won | Drawn | Lost | Estimate |
+|---|---|---|---|---|---|
+| Beginner | 1100 | 3 | 10 | 19 | 910 |
+| Casual | 1100 | 14 | 11 | 7 | 1180 |
+| | 1500 | 7 | 12 | 13 | 1430 |
+| Club | 1500 | 17 | 10 | 5 | 1640 |
+| | 1900 | 16 | 14 | 2 | 2060 |
+| Strong | 1900 | 31 | 1 | 0 | well above 1900 |
+
+The game shows the rounded result next to each level: Beginner about 900, Casual about 1300, Club about 1800, Strong 2100 or more, Best 2400 or more. Treat them as rough. Maia only covers 1100 to 1900, it plays its first instinct without looking ahead, and the estimates move with the opponent. To repeat them, see `bench/match.ts`.
 
 ## Beyond a plain game
 

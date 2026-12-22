@@ -216,7 +216,7 @@ export function App() {
           {tabs}
           <h1 aria-live="polite">{headline(game, now, ended, myTurn)}</h1>
           <p className="versus">
-            You play {side === WHITE ? 'white' : 'black'}. The computer plays at {LEVELS[level].name.toLowerCase()} level{style !== 'plain' && <>, and is {STYLES[style].name.toLowerCase()}: {STYLES[style].about.charAt(0).toLowerCase() + STYLES[style].about.slice(1)}</>}{style === 'plain' && '.'}
+            You play {side === WHITE ? 'white' : 'black'}. The computer plays at {LEVELS[level].name.toLowerCase()} level ({LEVELS[level].rating}){style !== 'plain' && <>, and is {STYLES[style].name.toLowerCase()}: {STYLES[style].about.charAt(0).toLowerCase() + STYLES[style].about.slice(1)}</>}{style === 'plain' && '.'}
             {mirror && ` It thinks as long as you took for your last move${spent.current ? ` (${(mirrorTime / 1000).toFixed(1)} s)` : ''}, so it plays stronger than its level when you think long.`}
           </p>
           <Record saves={saves} game={game} />
@@ -306,7 +306,7 @@ function NewGame({ level, style, mirror, onStart }: { level: Level; style: Style
       <h2>New game</h2>
       <label>Strength
         <select value={chosen} onChange={(e) => setChosen(e.target.value as Level)}>
-          {Object.entries(LEVELS).map(([id, { name }]) => <option key={id} value={id}>{name}</option>)}
+          {Object.entries(LEVELS).map(([id, { name, rating }]) => <option key={id} value={id}>{name}, {rating}</option>)}
         </select>
       </label>
       <label>Manner

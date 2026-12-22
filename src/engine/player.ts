@@ -1,14 +1,17 @@
-/** The strengths a person can pick. Weaker ones look less far ahead and sometimes settle for a move that is only nearly best. */
+/**
+ * The strengths a person can pick. Weaker ones look less far ahead and sometimes settle for a move that is only nearly best.
+ * `rating` is roughly where each one plays on Lichess's scale, from matches against Maia and Stockfish (see README).
+ */
 import { tilt } from './evaluate.ts';
 import { NO_MOVE, isCastle, type Move, type Position } from './position.ts';
 import { forget, isMateScore, search, type SearchLimits, type SearchResult } from './search.ts';
 
 export const LEVELS = {
-  beginner: { name: 'Beginner', depth: 1, slack: 160 },
-  casual: { name: 'Casual', depth: 2, slack: 90 },
-  club: { name: 'Club', depth: 4, slack: 35 },
-  strong: { name: 'Strong', depth: 7, slack: 0 },
-  best: { name: 'Best', time: 2000, slack: 0 },
+  beginner: { name: 'Beginner', rating: 'about 900', depth: 1, slack: 160 },
+  casual: { name: 'Casual', rating: 'about 1300', depth: 2, slack: 90 },
+  club: { name: 'Club', rating: 'about 1800', depth: 4, slack: 35 },
+  strong: { name: 'Strong', rating: '2100 or more', depth: 7, slack: 0 },
+  best: { name: 'Best', rating: '2400 or more', time: 2000, slack: 0 },
 } as const;
 export type Level = keyof typeof LEVELS;
 
@@ -44,7 +47,7 @@ export function think(position: Position, how: Level | SearchLimits | string, ra
   const style = options.style ?? 'plain';
   lean(style, position.turn);
   if (typeof how !== 'string') return search(position, how);
-  const { slack, name: _, ...levelLimits } = LEVELS[how as Level] as { name: string; slack: number; depth?: number; time?: number };
+  const { slack, name: _, rating: __, ...levelLimits } = LEVELS[how as Level] as { name: string; rating: string; slack: number; depth?: number; time?: number };
   let limits: SearchLimits = options.time ? { time: options.time } : levelLimits;
   const all = position.moves();
   const allowed: Move[] = style === 'uncastled' && all.some((m) => !isCastle(m)) ? all.filter((m) => !isCastle(m)) : all;
