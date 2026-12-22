@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BLACK, KNIGHT, PAWN, Position, QUEEN, WHITE } from '../src/engine/position.ts';
 import {
   BOSSES, CHAPTERS, DIFFICULTIES, FINAL, afterFight, mergeMeta, buy, buyUpgrade, chapterOf, fightFor, fightOver, isBoss, newMeta, newRun,
-  positionFor, room, setUp, skillFor, starsFor, strengthAt, survivors,
+  positionFor, priceScale, readMeta, rerollPrice, room, setUp, skillFor, starsFor, strengthAt, survivors,
 } from '../src/run/run.ts';
 import { songFor } from '../src/run/sound.ts';
 
@@ -67,16 +67,36 @@ describe('the run', () => {
   });
 
   it('lasting upgrades cost stars and change the next run', () => {
-    let meta = { ...newMeta(), stars: 100 };
-    meta = buyUpgrade(meta, 'pawn')!;
-    meta = buyUpgrade(meta, 'heart')!;
-    meta = buyUpgrade(meta, 'piece')!;
-    expect(meta.stars).toBe(100 - 3 - 8 - 8);
+    let meta = { ...newMeta(), stars: [0, 0, 100, 0, 0] };
+    meta = buyUpgrade(meta, 'pawn', 2)!;
+    meta = buyUpgrade(meta, 'heart', 2)!;
+    meta = buyUpgrade(meta, 'piece', 2)!;
+    expect(meta.stars).toEqual([0, 0, 100 - 3 - 8 - 8, 0, 0]);
     const run = newRun(2, meta, 1);
     expect(run.army.filter((k) => k === PAWN)).toHaveLength(3);
     expect(run.hearts).toBe(DIFFICULTIES[2].hearts + 1);
-    expect(buyUpgrade({ ...newMeta(), stars: 0 }, 'pawn')).toBeNull();
+    // Upgrades bought on one difficulty do nothing on another, and its stars can't be spent there.
+    const harder = newRun(3, meta, 1);
+    expect(harder.army.filter((k) => k === PAWN)).toHaveLength(2);
+    expect(harder.hearts).toBe(DIFFICULTIES[3].hearts);
+    expect(buyUpgrade(meta, 'pawn', 3)).toBeNull();
+    expect(buyUpgrade(newMeta(), 'pawn', 2)).toBeNull();
     expect(starsFor({ ...run, level: 11, bosses: 1 })).toBe(3 + 2);
+  });
+
+  it('an old save with one pot of stars keeps them on the difficulty it was played on most', () => {
+    const old = readMeta({ stars: 9, upgrades: { pawn: 1 }, stats: { ...newMeta().stats, runsBy: [1, 4, 0, 0, 0] } } as never);
+    expect(old.stars).toEqual([0, 9, 0, 0, 0]);
+    expect(old.upgrades[1]).toEqual({ pawn: 1 });
+    expect(old.upgrades[0]).toEqual({});
+  });
+
+  it('shop prices rise with what fights pay, chapter by chapter', () => {
+    expect([1, 10, 11, 21, 41, 49, 50, 80].map(priceScale)).toEqual([1, 1, 1.5, 2, 3, 3, 3, 3]);
+    const meta = newMeta();
+    const early = afterFight(newRun(2, meta, 7), 'won', [PAWN], meta);
+    const late = { ...early, level: 45 };
+    expect(rerollPrice(late)).toBe(3 * rerollPrice(early));
   });
 
   it('a fight ends when a king is left alone, as well as by checkmate', () => {
@@ -87,11 +107,11 @@ describe('the run', () => {
   });
 
   it('merging two copies of progress keeps the most of everything and loses nothing', () => {
-    const phone = { ...newMeta(), stars: 12, upgrades: { pawn: 2 }, runs: 5, stats: { ...newMeta().stats, fightsWon: 40, bestBy: [20, 0, 0, 0, 0] } };
-    const laptop = { ...newMeta(), stars: 3, upgrades: { pawn: 1, heart: 1 }, runs: 2, stats: { ...newMeta().stats, fightsWon: 9, bestBy: [4, 7, 0, 0, 0] } };
+    const phone = { ...newMeta(), stars: [12, 0, 0, 0, 0], upgrades: [{ pawn: 2 }, {}, {}, {}, {}] as Record<string, number>[], runs: 5, stats: { ...newMeta().stats, fightsWon: 40, bestBy: [20, 0, 0, 0, 0] } };
+    const laptop = { ...newMeta(), stars: [3, 4, 0, 0, 0], upgrades: [{ pawn: 1, heart: 1 }, { coins: 1 }, {}, {}, {}] as Record<string, number>[], runs: 2, stats: { ...newMeta().stats, fightsWon: 9, bestBy: [4, 7, 0, 0, 0] } };
     const both = mergeMeta(laptop, phone);
-    expect(both.stars).toBe(12);
-    expect(both.upgrades).toEqual({ pawn: 2, heart: 1 });
+    expect(both.stars).toEqual([12, 4, 0, 0, 0]);
+    expect(both.upgrades).toEqual([{ pawn: 2, heart: 1 }, { coins: 1 }, {}, {}, {}]);
     expect(both.runs).toBe(5);
     expect(both.stats.fightsWon).toBe(40);
     expect(both.stats.bestBy).toEqual([20, 7, 0, 0, 0]);

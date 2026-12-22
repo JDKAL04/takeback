@@ -85,7 +85,7 @@ export function Account({ saves, onSaves, onLeave }: Props) {
   );
 }
 
-/** Just logging in and out, for the roguelike, whose progress is kept in the account on its own. */
+/** Just logging in and out, for the roguelite, whose progress is kept in the account on its own. */
 export function RunAccount() {
   const [name, setName] = useState<string | null>(null);
   useEffect(() => {

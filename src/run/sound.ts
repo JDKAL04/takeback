@@ -1,6 +1,6 @@
 /**
  * Music and sounds for the whole game. All the music is CC0 tracks from OpenGameArt (see the credits): calm lofi in
- * the chess modes and roguelike fights, faster lofi for bosses, and chiptunes by Juhani Junkala on the roguelike's
+ * the chess modes and roguelite fights, faster lofi for bosses, and chiptunes by Juhani Junkala on the roguelite's
  * calm screens. The sound effects are made in the browser. Every effect dips the music for a moment.
  */
 import { useSyncExternalStore } from 'react';

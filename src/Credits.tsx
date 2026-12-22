@@ -3,7 +3,7 @@ const link = (href: string, text: string) => <a href={href} target="_blank" rel=
 
 /** Title, composer and OpenGameArt page of every track, all CC0. */
 const TRACKS: [string, string, string][] = [
-  ['Stage Select and Stage 1, from Chiptune Adventures', 'Juhani Junkala (roguelike home and shop)', '4-chiptunes-adventure'],
+  ['Stage Select and Stage 1, from Chiptune Adventures', 'Juhani Junkala (roguelite home and shop)', '4-chiptunes-adventure'],
   ['Lofi Hip Hop Loop', 'omfgdude', 'lofi-hip-hop-loop'],
   ['Lofi again', 'omfgdude', 'lofi-again'],
   ['lofi hip hop', 'omfgdude', 'lofi-hip-hop'],
@@ -25,7 +25,7 @@ export function Credits() {
           <p className="eyebrow">Game design and code</p>
           <p className="maker">Jaideep K</p>
           <p>On GitHub as {link('https://github.com/JDKAL04', 'JDKAL04')}.</p>
-          <p>The idea, the design, the chess engine, the roguelike and the pieces were made for this game. The code is open on {link('https://github.com/JDKAL04/takeback', 'GitHub')}.</p>
+          <p>The idea, the design, the chess engine, the roguelite and the pieces were made for this game. The code is open on {link('https://github.com/JDKAL04/takeback', 'GitHub')}.</p>
         </div>
         <dl>
           <dt>Music</dt>

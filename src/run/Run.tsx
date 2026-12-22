@@ -259,7 +259,7 @@ export function RunTab({ tabs, dark }: { tabs: ReactNode; dark: boolean }) {
   const [difficulty, setDifficulty] = useState(() => saved?.run.difficulty ?? 0);
   const [email, setEmail] = useState<string | null>(null);
   const [summary, setSummary] = useState<{ stars: number; run: Run } | null>(null);
-  const [home, setHome] = useState(true); // the roguelike's own home: start, continue, upgrades, stats
+  const [home, setHome] = useState(true); // the roguelite's own home: start, continue, upgrades, stats
   const [fighting, setFighting] = useState(false);
   const sound = useSoundSettings();
 
@@ -293,7 +293,7 @@ export function RunTab({ tabs, dark }: { tabs: ReactNode; dark: boolean }) {
     void pullProgress<Synced>().then((theirs) => {
       if (theirs?.meta) {
         // Stars, upgrades and stats merge, so nothing earned on another device is lost. Two different runs in
-        // progress can't be merged, so the player chooses between them on the roguelike's home.
+        // progress can't be merged, so the player chooses between them on the roguelite's home.
         setMeta((mine) => mergeMeta(mine, readMeta(theirs.meta)));
         const other = theirs.saved ?? null;
         setSaved((mine) => {
@@ -346,7 +346,7 @@ export function RunTab({ tabs, dark }: { tabs: ReactNode; dark: boolean }) {
   if (home || !run) {
     screen = <Home meta={meta} run={run} summary={summary}
       choice={choice?.run ?? null} onChoose={(keepAccount) => { if (keepAccount && choice) setSaved(choice); setChoice(null); }} difficulty={difficulty} onDifficulty={setDifficulty}
-      onUpgrade={(id) => { const next = buyUpgrade(meta, id); if (next) { setMeta(next); play('buy'); } }}
+      onUpgrade={(id) => { const next = buyUpgrade(meta, id, difficulty); if (next) { setMeta(next); play('buy'); } }}
       onStart={() => { setSummary(null); setSaved({ run: newRun(difficulty, meta), moves: [] }); setHome(false); }}
       onContinue={() => { setSummary(null); setHome(false); setFighting((saved?.moves.length ?? 0) > 0); }}
       onAbandon={() => run && finish({ ...run, over: true })} />;
@@ -418,13 +418,13 @@ function Home({ meta, run, summary, choice, onChoose, difficulty, onDifficulty, 
   return (
     <section className="run-start">
       <div className="run-title">
-        <h1>Unlimited <em>roguelike</em></h1>
+        <h1>The <em>roguelite</em></h1>
         <p>Fifty fights, from a five-square board of pawns to the King himself on the full board. The pieces you lose stay lost. After the King, it keeps going.</p>
       </div>
       {summary && (
         <div className="last-run" role="status">
           <h2>{summary.run.won ? 'You beat the King.' : `Your run ended at level ${summary.run.level}.`}</h2>
-          <p>{summary.run.bosses} {summary.run.bosses === 1 ? 'boss' : 'bosses'} beaten on {DIFFICULTIES[summary.run.difficulty].name.toLowerCase()}. You earned <b>{summary.stars} {summary.stars === 1 ? 'star' : 'stars'}</b>. Spend them on lasting upgrades below, then start again.</p>
+          <p>{summary.run.bosses} {summary.run.bosses === 1 ? 'boss' : 'bosses'} beaten on {DIFFICULTIES[summary.run.difficulty].name.toLowerCase()}. You earned <b>{summary.stars} {summary.stars === 1 ? 'star' : 'stars'}</b> for {DIFFICULTIES[summary.run.difficulty].name}. Spend them on lasting upgrades below, then start again.</p>
         </div>
       )}
       {choice && run && (
@@ -464,17 +464,18 @@ function Home({ meta, run, summary, choice, onChoose, difficulty, onDifficulty, 
       )}
       <p className="soft">Your run saves itself after every move, in this browser and, when you are logged in, to your account. Close the page or use Save and quit at any time, and carry on later, on any device you log in on.</p>
       <section className="upgrades">
-        <h2>Lasting upgrades <span className="stars"><Count value={meta.stars} /> stars</span></h2>
+        <h2>Lasting upgrades on {DIFFICULTIES[difficulty].name} <span className="stars"><Count value={meta.stars[difficulty]} /> stars</span></h2>
         <p className="soft">Stars are their own money, apart from the coins inside a run. Every run earns some, even a short one, and upgrades last for every run after.</p>
+        <p className="per-difficulty"><b>Stars and upgrades belong to one difficulty.</b> Stars earned on {DIFFICULTIES[difficulty].name} can only be spent here, and these upgrades only help runs on {DIFFICULTIES[difficulty].name}. Move up a difficulty and you start that one with no upgrades. Pick a difficulty above to see its stars and upgrades.</p>
         <ul>
           {UPGRADES.map((u) => {
-            const have = owned(meta, u.id);
+            const have = owned(meta, u.id, difficulty);
             const done = have >= u.costs.length;
             return (
               <li key={u.id} className={have ? 'owned' : ''}>
                 <b>{u.name}{u.costs.length > 1 && <small> {have}/{u.costs.length}</small>}</b>
                 <span>{u.about}</span>
-                <button type="button" disabled={done || meta.stars < u.costs[have]} onClick={() => onUpgrade(u.id)}>{done ? 'Owned' : `${u.costs[have]} stars`}</button>
+                <button type="button" disabled={done || meta.stars[difficulty] < u.costs[have]} onClick={() => onUpgrade(u.id)}>{done ? 'Owned' : `${u.costs[have]} stars`}</button>
               </li>
             );
           })}
@@ -497,8 +498,8 @@ function HowItWorks({ open }: { open: boolean }) {
         <li><b>Winning a fight.</b> Checkmate the computer's king, or take every piece it has except the king.</li>
         <li><b>Losing a fight.</b> A loss or a draw costs a heart, and you play the same fight again with your army as it was before. With no hearts left, the run is over.</li>
         <li><b>Bosses.</b> Levels 10, 20, 30, 40, 49 and 50 are bosses. Each has a personality and a power: {Object.values(BOSSES).map((b) => b.name).join(', ')}. The screen before each fight says what is coming.</li>
-        <li><b>Coins and the shop.</b> Every win pays coins. Between fights you can buy pieces (as many as fit on your two home rows), powers that change how one kind of your pieces moves, and extra hearts.</li>
-        <li><b>Stars.</b> Every run ends with stars, even a short one. Spend them below on upgrades that last for every run after.</li>
+        <li><b>Coins and the shop.</b> Every win pays coins. Between fights you can buy pieces (as many as fit on your two home rows), powers that change how one kind of your pieces moves, and extra hearts, or skip the shop and keep your coins. Fights pay more as the run goes on, and the shop's prices rise with them, chapter by chapter.</li>
+        <li><b>Stars.</b> Every run ends with stars, even a short one. Spend them below on upgrades that last for every run after. Stars and upgrades belong to the difficulty they were earned on: they don't carry over when you change difficulty.</li>
         <li><b>After the King</b>, you can stop and take your stars, or keep going on the full board for as long as you last.</li>
       </ol>
     </details>
@@ -637,10 +638,12 @@ function FightView({ run, moves, meta, onMoves, onDone, onQuit }: {
 
 function Shop({ run, meta, onRun, onLeave, onQuit }: { run: Run; meta: Meta; onRun: (run: Run) => void; onLeave: () => void; onQuit: () => void }) {
   const full = run.army.length >= room(chapterOf(run.level).size);
+  const [bought, setBought] = useState(false); // the shop is a new one after every fight
   return (
     <section className="run-shop">
       <Readouts run={run} />
       <h1>The shop</h1>
+      <p className="soft">Prices here rise each chapter, along with what fights pay. Nothing you want? Skip the shop and keep your coins for later.</p>
       <p className="soft">Next is level {run.level}{isBoss(run.level) ? ', a boss' : ''}, on a {chapterOf(run.level).size} by {chapterOf(run.level).size} board. {full ? 'Your army is as big as the board allows.' : `Room for ${room(chapterOf(run.level).size) - run.army.length} more pieces.`}</p>
       <ul className="wares">
         {(run.shop ?? []).map((item, i) => (
@@ -648,12 +651,12 @@ function Shop({ run, meta, onRun, onLeave, onQuit }: { run: Run; meta: Meta; onR
             {item.kind !== 'heart' && <span className="ware-piece"><Piece piece={item.piece!} /></span>}
             <b>{item.kind === 'piece' ? `A ${NAMES[item.piece!]}` : item.kind === 'power' ? `${NAMES[item.piece!][0].toUpperCase()}${NAMES[item.piece!].slice(1)} power` : 'A heart'}</b>
             <span>{item.kind === 'piece' ? 'Joins your army for the rest of the run.' : item.kind === 'power' ? POWER_TEXT[item.piece!] : 'One more loss you can take.'}</span>
-            <button type="button" disabled={run.coins < item.price} onClick={() => { const next = buy(run, i); if (next) onRun(next); }}>{item.price} coins</button>
+            <button type="button" disabled={run.coins < item.price} onClick={() => { const next = buy(run, i); if (next) { setBought(true); onRun(next); } }}>{item.price} coins</button>
           </li>
         ))}
       </ul>
       <div className="row">
-        <button type="button" className="go" onClick={onLeave}>On to level {run.level}</button>
+        <button type="button" className="go" onClick={onLeave}>{bought ? 'Done' : 'Skip the shop'}: on to level {run.level}</button>
         <button type="button" className="quiet" disabled={run.coins < rerollPrice(run)} onClick={() => { const next = reroll(run, meta); if (next) onRun(next); }}>New wares, {rerollPrice(run)} {rerollPrice(run) === 1 ? 'coin' : 'coins'}</button>
         <button type="button" className="quiet" onClick={onQuit}>Save and quit</button>
       </div>

@@ -62,10 +62,10 @@ The game shows the rounded result next to each level: Beginner about 900, Casual
 - **Puzzles tab.** 480 puzzles from the Lichess puzzle database, 40 per 200 rating points from 400 to 2800, mixed by idea (fork, pin, skewer, back-rank mate and so on). A wrong move is answered by the computer and both moves are explained. Any solution can be walked through one step at a time. Your puzzle rating goes up and down as you solve.
 - **Learn tab.** Ten common openings, each move with the reason it is played, which you can step through and then practise. Or play any moves and see which of 3,865 named openings you are in, and which known moves come next.
 
-- **Unlimited roguelike tab.** A run of fifty fights in six chapters: pawns, knights, bishops, rooks, queens, and the King. Each chapter ends in a boss with its own personality and a power for one kind of its pieces, and the board grows from 5 by 5 to 8 by 8. Pieces you lose stay lost. Wins pay coins for pieces, powers (a knight that also steps like a king, a queen that also jumps like a knight) and hearts. Every run earns stars for upgrades that last. After the King, it keeps going.
+- **Roguelite tab.** A run of fifty fights in six chapters: pawns, knights, bishops, rooks, queens, and the King. Each chapter ends in a boss with its own personality and a power for one kind of its pieces, and the board grows from 5 by 5 to 8 by 8. Pieces you lose stay lost. Wins pay coins for pieces, powers (a knight that also steps like a king, a queen that also jumps like a knight) and hearts. Every run earns stars for upgrades that last; stars and upgrades belong to the difficulty they were earned on, so a harder difficulty starts fresh. Shop prices rise each chapter along with what fights pay, and the shop can be skipped. After the King, it keeps going.
   - Five difficulties. Each sets the hearts and how strong the computer gets from level 1 to 50. On Easiest, a computer stand-in for a below-average player (the Beginner level, about 900 on Lichess) won 4 of 40 simulated runs. To repeat it, see `bench/run-sim.ts`.
   - Small boards and powers are checked against a second, simple version of the rules written only for the tests.
-  - Your run saves itself after every move, and Save and quit takes you back to the roguelike's home, where Continue picks it up. Losing a run also takes you there, with what it earned, your lasting upgrades and a table of stats.
+  - Your run saves itself after every move, and Save and quit takes you back to the roguelite's home, where Continue picks it up. Losing a run also takes you there, with what it earned, your lasting upgrades and a table of stats.
   - Each boss, and each chapter's ordinary fights, has its own turning 3D pixel sprite (sculpted as voxels and rendered from 16 angles by `tools/boss-sprites.py`), name, personality, power, entrance on the board and coloured army, and the pieces change set with every chapter: lacquer, porcelain, stone, gilt, then obsidian and gold. Pieces with a power wear a small badge.
   - Music: CC0 tracks from OpenGameArt, all credited on the game's Credits page. The nine fights of each chapter each get a different calm lofi track, bosses get faster, harder ones, and the home and shop screens play chiptunes by Juhani Junkala. Music and sounds can be muted on every screen.
   - With an account, the run in progress, the stars, the upgrades and the stats all follow you to any device.
@@ -94,12 +94,12 @@ It runs in a Web Worker, so the board never freezes.
 | `src/engine/puzzles.ts` | Finding puzzles in a finished game |
 | `src/engine/explain.ts` | What a move does, in a sentence |
 | `src/learn/` | Opening lessons and the opening list |
-| `src/run/` | The roguelike: levels, bosses, shop, upgrades, and its screens |
+| `src/run/` | The roguelite: levels, bosses, shop, upgrades, and its screens |
 | `src/saves.ts`, `src/cloud.ts` | Saved games, in the browser and in an account |
 
 ## Accounts (optional)
 
-Players sign up with a username and a password, and nothing else: no email, so also no password reset. Their games and roguelike progress then follow them to any device.
+Players sign up with a username and a password, and nothing else: no email, so also no password reset. Their games and roguelite progress then follow them to any device.
 
 It runs on a free [Supabase](https://supabase.com) project. Run `supabase/schema.sql` in its SQL editor, and copy `.env.example` to `.env` with the project's address and publishable key. Accounts are made by `api/signup.ts`, a Vercel function that needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`; it gives each account a placeholder email that is never used, and allows five sign-ups an hour from one address. The database itself makes sure players reach only their own games, progress and username, and the tests check that on a real Postgres. Without Supabase, everything else works the same.
 

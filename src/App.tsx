@@ -18,7 +18,7 @@ const Credits = lazy(() => import('./Credits.tsx').then((m) => ({ default: m.Cre
 import { playCalmPlaylist, saveSettings, useSoundSettings } from './run/sound.ts';
 
 type Tab = 'play' | 'puzzles' | 'learn' | 'run' | 'credits';
-const TABS: [Tab, string][] = [['play', 'Play'], ['puzzles', 'Puzzles'], ['learn', 'Learn'], ['run', 'Unlimited roguelike']];
+const TABS: [Tab, string][] = [['play', 'Play'], ['puzzles', 'Puzzles'], ['learn', 'Learn'], ['run', 'Roguelite']];
 
 interface Game {
   id: string;
@@ -187,7 +187,7 @@ export function App() {
     <label className="switch"><input type="checkbox" checked={contrast} onChange={(e) => setContrast(e.target.checked)} /> High-contrast board</label>
   );
 
-  // Calm lofi in every chess mode. The roguelike chooses its own music, so it is left to it.
+  // Calm lofi in every chess mode. The roguelite chooses its own music, so it is left to it.
   const runTab = tab === 'run';
   useEffect(() => {
     if (!runTab && sound.music) playCalmPlaylist();
@@ -201,7 +201,7 @@ export function App() {
           setPuzzle(null);
           setTab(id);
           window.scrollTo(0, 0);
-        }}>{id === 'run' ? <><span className="long">Unlimited </span>roguelike</> : label}</button>
+        }}>{label}</button>
       ))}
       <span className="sound-settings">
         <button type="button" className="mute" aria-pressed={!sound.music} onClick={() => saveSettings({ ...sound, music: !sound.music })}>{sound.music ? 'Mute music' : 'Music off'}</button>

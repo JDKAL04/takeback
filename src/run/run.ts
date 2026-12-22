@@ -106,15 +106,17 @@ const newStats = (): Stats => ({
 });
 
 export interface Meta {
-  stars: number;
-  upgrades: Record<string, number>;
+  /** Stars and upgrades belong to one difficulty each: what you build up on Easiest does not help on Hard. */
+  stars: number[];
+  upgrades: Record<string, number>[];
   best: number;
   runs: number;
   wins: number;
   stats: Stats;
   updated: string;
 }
-export const newMeta = (): Meta => ({ stars: 0, upgrades: {}, best: 0, runs: 0, wins: 0, stats: newStats(), updated: new Date(0).toISOString() });
+const PER_DIFFICULTY = 5;
+export const newMeta = (): Meta => ({ stars: Array(PER_DIFFICULTY).fill(0), upgrades: Array.from({ length: PER_DIFFICULTY }, () => ({})), best: 0, runs: 0, wins: 0, stats: newStats(), updated: new Date(0).toISOString() });
 /**
  * Two copies of the same player's progress, from this browser and from the account, into one. Each copy may hold
  * runs the other never saw, and both hold the runs they share, so every number takes the larger of the two rather
@@ -122,8 +124,11 @@ export const newMeta = (): Meta => ({ stars: 0, upgrades: {}, best: 0, runs: 0, 
  */
 export function mergeMeta(a: Meta, b: Meta): Meta {
   const max = (x: number, y: number) => Math.max(x ?? 0, y ?? 0);
-  const upgrades = { ...a.upgrades };
-  for (const [id, level] of Object.entries(b.upgrades)) upgrades[id] = max(upgrades[id], level);
+  const upgrades = a.upgrades.map((mine, d) => {
+    const both = { ...mine };
+    for (const [id, level] of Object.entries(b.upgrades[d] ?? {})) both[id] = max(both[id], level);
+    return both;
+  });
   const stats = { ...a.stats };
   for (const key of Object.keys(b.stats) as (keyof Stats)[]) {
     const mine = a.stats[key];
@@ -132,13 +137,28 @@ export function mergeMeta(a: Meta, b: Meta): Meta {
     else (stats[key] as number) = max(mine as number, theirs as number);
   }
   return {
-    stars: max(a.stars, b.stars), upgrades, best: max(a.best, b.best), runs: max(a.runs, b.runs), wins: max(a.wins, b.wins), stats,
+    stars: a.stars.map((s, d) => max(s, b.stars[d])), upgrades, best: max(a.best, b.best), runs: max(a.runs, b.runs), wins: max(a.wins, b.wins), stats,
     updated: new Date().toISOString(),
   };
 }
 
-/** A saved copy from before there were stats gets them filled in. */
-export const readMeta = (saved: Partial<Meta> | null): Meta => ({ ...newMeta(), ...saved, stats: { ...newStats(), ...saved?.stats } });
+/**
+ * A saved copy from before there were stats gets them filled in. One from before stars were kept per difficulty puts
+ * its stars and upgrades on the difficulty it was played on most.
+ */
+export function readMeta(saved: (Omit<Partial<Meta>, 'stars' | 'upgrades'> & { stars?: number | number[]; upgrades?: Record<string, number> | Record<string, number>[] }) | null): Meta {
+  const fresh = newMeta();
+  const stats = { ...newStats(), ...saved?.stats };
+  let { stars, upgrades } = fresh;
+  if (Array.isArray(saved?.stars)) stars = fresh.stars.map((s, d) => (saved.stars as number[])[d] ?? s);
+  if (Array.isArray(saved?.upgrades)) upgrades = fresh.upgrades.map((u, d) => (saved.upgrades as Record<string, number>[])[d] ?? u);
+  if (typeof saved?.stars === 'number' || (saved?.upgrades && !Array.isArray(saved.upgrades))) {
+    const most = stats.runsBy.indexOf(Math.max(...stats.runsBy));
+    if (typeof saved.stars === 'number') stars[most] = saved.stars;
+    if (saved.upgrades && !Array.isArray(saved.upgrades)) upgrades[most] = saved.upgrades;
+  }
+  return { ...fresh, ...saved, stars, upgrades, stats };
+}
 
 export interface FightRecord { outcome: Outcome; moves: number; lost: number; taken: number; coins: number; boss: boolean }
 
@@ -162,18 +182,23 @@ export function countRun(meta: Meta, run: Run): Meta {
   const cleared = run.level - 1;
   const at = (list: number[], value: (old: number) => number) => list.map((v, i) => (i === run.difficulty ? value(v) : v));
   return {
-    ...meta, stars: meta.stars + stars, runs: meta.runs + 1, wins: meta.wins + (run.won ? 1 : 0), best: Math.max(meta.best, cleared),
+    ...meta, stars: meta.stars.map((s, d) => (d === run.difficulty ? s + stars : s)), runs: meta.runs + 1, wins: meta.wins + (run.won ? 1 : 0), best: Math.max(meta.best, cleared),
     updated: new Date().toISOString(),
     stats: { ...meta.stats, starsEarned: meta.stats.starsEarned + stars, bestBy: at(meta.stats.bestBy, (v) => Math.max(v, cleared)), runsBy: at(meta.stats.runsBy, (v) => v + 1) },
   };
 }
-export const owned = (meta: Meta, id: string) => meta.upgrades[id] ?? 0;
+export const owned = (meta: Meta, id: string, difficulty: number) => meta.upgrades[difficulty]?.[id] ?? 0;
 
-export function buyUpgrade(meta: Meta, id: string): Meta | null {
+export function buyUpgrade(meta: Meta, id: string, difficulty: number): Meta | null {
   const upgrade = UPGRADES.find((u) => u.id === id);
-  const have = owned(meta, id);
-  if (!upgrade || have >= upgrade.costs.length || meta.stars < upgrade.costs[have]) return null;
-  return { ...meta, stars: meta.stars - upgrade.costs[have], upgrades: { ...meta.upgrades, [id]: have + 1 }, updated: new Date().toISOString() };
+  const have = owned(meta, id, difficulty);
+  const price = upgrade?.costs[have];
+  if (price === undefined || meta.stars[difficulty] < price) return null;
+  return {
+    ...meta, updated: new Date().toISOString(),
+    stars: meta.stars.map((s, d) => (d === difficulty ? s - price : s)),
+    upgrades: meta.upgrades.map((u, d) => (d === difficulty ? { ...u, [id]: have + 1 } : u)),
+  };
 }
 
 /** Stars for a finished run: one for every three levels cleared, two per boss, ten more for beating the King. */
@@ -207,13 +232,14 @@ export interface Run {
 }
 
 export function newRun(difficulty: number, meta: Meta, seed = Date.now() % 2147483647): Run {
-  const better = owned(meta, 'piece');
+  const has = (id: string) => owned(meta, id, difficulty);
+  const better = has('piece');
   return {
     difficulty, level: 1, seed, rerolls: 0, shop: null, over: false, won: false, bosses: 0,
-    hearts: DIFFICULTIES[difficulty].hearts + owned(meta, 'heart'),
-    coins: 4 * owned(meta, 'coins'),
-    army: [PAWN, PAWN, better === 2 ? ROOK : better === 1 ? BISHOP : KNIGHT, ...Array(owned(meta, 'pawn')).fill(PAWN)],
-    powers: owned(meta, 'sidestep') ? 1 << PAWN : 0,
+    hearts: DIFFICULTIES[difficulty].hearts + has('heart'),
+    coins: 4 * has('coins'),
+    army: [PAWN, PAWN, better === 2 ? ROOK : better === 1 ? BISHOP : KNIGHT, ...Array(has('pawn')).fill(PAWN)],
+    powers: has('sidestep') ? 1 << PAWN : 0,
   };
 }
 
@@ -372,11 +398,17 @@ export function afterFight(run: Run, outcome: Outcome, left: number[], meta: Met
 
 const PIECE_PRICE = [0, 2, 5, 5, 8, 13, 0];
 const POWER_PRICE = [0, 6, 9, 9, 10, 14, 8];
+/**
+ * Fights pay more as the run goes on, so the shop charges more too: half as much again with each chapter, up to three
+ * times the first chapter's prices. A purchase costs about the same number of wins all the way through.
+ */
+export const priceScale = (level: number) => Math.min(3, 1 + Math.floor((level - 1) / 10) * 0.5);
 
 /** Four things to buy, picked for this point in the run. Pieces you have no room for are not offered. */
 export function stock(run: Run, meta: Meta): Item[] {
   const random = randomFrom(run.seed * 7 + run.level * 101 + run.rerolls * 13);
-  const off = owned(meta, 'discount');
+  const off = owned(meta, 'discount', run.difficulty);
+  const scale = priceScale(run.level);
   const chapter = chapterOf(run.level);
   const kinds = [PAWN, PAWN, KNIGHT, BISHOP, ...(chapter.kind >= ROOK ? [ROOK] : []), ...(chapter.kind >= QUEEN ? [QUEEN] : [])];
   const items: Item[] = [];
@@ -393,7 +425,7 @@ export function stock(run: Run, meta: Meta): Item[] {
       item = { kind: 'power', piece, price: POWER_PRICE[piece] };
     } else item = { kind: 'heart', price: 7 };
     if (items.some((it) => it.kind === item.kind && it.piece === item.piece)) continue;
-    items.push({ ...item, price: Math.max(1, item.price - off) });
+    items.push({ ...item, price: Math.max(1, Math.round(item.price * scale) - off) });
   }
   return items;
 }
@@ -409,7 +441,7 @@ export function buy(run: Run, index: number): Run | null {
   return { ...run, coins, shop, army: [...run.army, item.piece!].sort((a, b) => b - a) };
 }
 
-export const rerollPrice = (run: Run) => 1 + run.rerolls;
+export const rerollPrice = (run: Run) => Math.round((1 + run.rerolls) * priceScale(run.level));
 export function reroll(run: Run, meta: Meta): Run | null {
   if (run.coins < rerollPrice(run)) return null;
   const next = { ...run, coins: run.coins - rerollPrice(run), rerolls: run.rerolls + 1 };

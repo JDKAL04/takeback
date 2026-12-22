@@ -1,5 +1,5 @@
 /**
- * Shading for the roguelike's piece sets, defined once and referred to from CSS (style.css, "Piece sets"). The run
+ * Shading for the roguelite's piece sets, defined once and referred to from CSS (style.css, "Piece sets"). The run
  * changes set with each chapter, and every boss's army has its own colour.
  */
 const SETS: [id: string, top: string, bottom: string][] = [
