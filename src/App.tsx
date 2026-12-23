@@ -238,6 +238,7 @@ export function App() {
       <SoundControls />
       <button type="button" className="theme" aria-pressed={dark} onClick={() => setDark(!dark)}>{dark ? 'Dark mode: on' : 'Dark mode: off'}</button>
       <button type="button" className="source" aria-current={tab === 'credits' ? 'page' : undefined} onClick={() => { setPuzzle(null); setTab('credits'); window.scrollTo(0, 0); }}>Credits</button>
+      <a className="source" href="https://github.com/JDKAL04/takeback" target="_blank" rel="noreferrer">GitHub</a>
     </nav>
   );
   // One header for every section, above the board, so on a phone it is the first thing on the page.
