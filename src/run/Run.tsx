@@ -4,7 +4,6 @@ import { RunAccount } from '../Account.tsx';
 import { Board } from '../Board.tsx';
 import { NowPlaying } from '../NowPlaying.tsx';
 import { PieceSkins } from '../PieceSkins.tsx';
-import EXPECTED from './expect.json';
 import { hasAccounts, pullProgress, pushProgress, watchAccount } from '../cloud.ts';
 import { askRunMove } from '../computer.ts';
 import { STYLES } from '../engine/player.ts';
@@ -479,7 +478,6 @@ function Home({ meta, run, summary, choice, onChoose, difficulty, onDifficulty, 
           </fieldset>
           <button type="button" className="go" onClick={onStart}>Start a run</button>
           <HowItWorks open={meta.runs === 0} />
-          <WhatToExpect />
         </>
       )}
       <p className="soft">Your run saves itself after every move, in this browser and, when you are logged in, to your account. Close the page or use Save and quit at any time, and carry on later, on any device you log in on.</p>
@@ -504,47 +502,6 @@ function Home({ meta, run, summary, choice, onChoose, difficulty, onDifficulty, 
       {meta.runs > 0 && <Stats meta={meta} />}
       {hasAccounts && <RunAccount />}
     </section>
-  );
-}
-
-/** Who each difficulty is made for, on Lichess's rating scale. Matches bench/campaign-sim.ts. */
-const MADE_FOR = ['A below-average player, about 900', 'A casual player, about 1300', 'A club player, about 1800', 'A strong player, 2100 or more', 'A strong player, 2100 or more'];
-
-interface Expectation { difficulty: number; players: number; firstRunWins: number; wonBy5: number; wonBy10: number; firstRunLevel: number; lastRunLevel: number }
-const EXPECT = EXPECTED as Expectation[];
-
-/** What simulated players of each difficulty's rating managed over their first ten runs (bench/campaign-sim.ts). */
-function WhatToExpect() {
-  if (!EXPECT.length) return null;
-  const players = Math.min(...EXPECT.map((e) => e.players));
-  // A few dozen simulated players only give rough numbers, so they are shown rounded to the nearest 5%.
-  const rough = (percent: number) => (percent === 0 ? 'None' : percent === 100 ? 'All' : `About ${Math.max(5, Math.round(percent / 5) * 5)}%`);
-  return (
-    <details className="how expect">
-      <summary>What to expect</summary>
-      <p>The first run is meant to end before the King. What you keep between runs, stars spent on lasting upgrades, is what gets you there. These numbers come from computer stand-ins for players of each rating, {players} per difficulty, each playing their first ten runs: buying in the shop, and spending stars on upgrades between runs. For Hard and Hardest the stand-in thinks less per move than a real 2100 player, about like a 2000 one, to keep the simulation fast.</p>
-      <div className="table-scroll stats">
-        <table className="expect-table">
-          <thead>
-            <tr><th scope="col">Difficulty</th><th scope="col">Made for</th><th scope="col">Beat the King on the first run</th><th scope="col">Had beaten it by the 5th run</th><th scope="col">By the 10th run</th><th scope="col">A first run usually ends at</th><th scope="col">A 10th run usually ends at</th></tr>
-          </thead>
-          <tbody>
-            {EXPECT.map((e) => (
-              <tr key={e.difficulty}>
-                <th scope="row">{DIFFICULTIES[e.difficulty].name}</th>
-                <td>{MADE_FOR[e.difficulty]}</td>
-                <td>{rough(e.firstRunWins)}</td>
-                <td>{rough(e.wonBy5)}</td>
-                <td>{rough(e.wonBy10)}</td>
-                <td>Level {e.firstRunLevel}</td>
-                <td>{e.lastRunLevel > FINAL ? 'Past the King' : `Level ${e.lastRunLevel}`}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="soft">Real people play differently from these stand-ins, and {players} players per difficulty only give a rough picture, so the numbers are rounded. To repeat them, see bench/campaign-sim.ts.</p>
-    </details>
   );
 }
 

@@ -538,8 +538,6 @@ kbd { font-family: 'JetBrains Mono Variable', monospace; font-size: 0.72em; padd
 .volume-panel .volume-off { font-size: 0.8rem; padding: 0.2rem 0.6rem; }
 .now-playing .waiting { color: var(--soft); }
 /* What to expect: a wide table that scrolls sideways on a phone rather than squashing. */
-.table-scroll { overflow-x: auto; }
-.expect-table { min-width: 44rem; }
 .expect p { max-width: 75ch; }
 /* The fight's move limit and the material count, so the player always knows the score. */
 .move-clock { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin: 0; font-family: 'JetBrains Mono Variable', monospace; font-size: 0.85rem; color: var(--soft); font-variant-numeric: tabular-nums; }
